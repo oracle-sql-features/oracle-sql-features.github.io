@@ -129,7 +129,15 @@
     vertical-align: -0.1em;
 }
 
+/* Smaller code font to better display it on screen */
 .doc pre[class*="language-"],
 .doc pre[class*="language-"] > code {
     font-size: 0.875rem;
+}
+
+/* Wider display */
+@media screen and (min-width: 1024px) {
+    main.article > .content > article.doc {
+        max-width: none;
+    }
 }
