@@ -1,0 +1,71 @@
+= Automatic List Partitioning
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+An automatic list-partitioned table creates a partition when an insert encounters a list key with no matching partition.
+Use `PARTITION BY LIST ... AUTOMATIC` when creating the table, or enable automatic partitioning on an eligible existing list-partitioned table. Automatic list-partitioned tables cannot have a `DEFAULT` partition.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE regional_sales_demo (
+  region VARCHAR2(10),
+  amount NUMBER
+)
+PARTITION BY LIST (region)
+AUTOMATIC (
+  PARTITION p_eu VALUES ('EU')
+);
+
+INSERT INTO regional_sales_demo 
+VALUES ('APAC', 100);
+
+SELECT COUNT(*) AS partition_count
+FROM user_tab_partitions
+WHERE table_name = 'REGIONAL_SALES_DEMO';
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE regional_sales_demo (
+  2    region VARCHAR2(10),
+  3    amount NUMBER
+  4  )
+  5  PARTITION BY LIST (region)
+  6  AUTOMATIC (
+  7    PARTITION p_eu VALUES ('EU')
+  8  );
+  9
+ 10  INSERT INTO regional_sales_demo
+ 11  VALUES ('APAC', 100);
+ 12
+ 13  SELECT COUNT(*) AS partition_count
+ 14  FROM user_tab_partitions
+ 15* WHERE table_name = 'REGIONAL_SALES_DEMO';
+
+Table REGIONAL_SALES_DEMO created.
+
+SQL> INSERT INTO regional_sales_demo 
+  2  VALUES ('APAC', 100);
+
+1 row inserted.
+
+-- The count includes the original EU partition and the APAC partition created by the insert.
+   PARTITION_COUNT
+__________________
+                 2
+----
+
+== Benefits
+
+Accept new list keys as data arrives and avoid having to add partitions manually before loading that data.
+
+== Further information
+
+* Availability: Offerings that include or are licensed for the Oracle Partitioning option
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/vldbg/partition-create-tables-indexes.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/dblic/Licensing-Information.html[Oracle Partitioning licensing]

@@ -1,0 +1,62 @@
+= Extended VARCHAR2 Columns
+:database-version: 12.1.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+With `MAX_STRING_SIZE=EXTENDED`, SQL `VARCHAR2` columns can hold up to 32,767 bytes.
+With the default `STANDARD` setting, their limit is 4,000 bytes. This example assumes the database administrator has already enabled extended data types.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE product_descriptions (
+  product_id NUMBER PRIMARY KEY,
+  description VARCHAR2(32767 BYTE)
+);
+
+INSERT INTO product_descriptions
+VALUES (1, RPAD('x', 5000, 'x'));
+
+SELECT LENGTHB(description) AS description_bytes
+FROM product_descriptions;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE product_descriptions (
+  2    product_id NUMBER PRIMARY KEY,
+  3    description VARCHAR2(32767 BYTE)
+  4  );
+
+Table PRODUCT_DESCRIPTIONS created.
+
+SQL>
+SQL> INSERT INTO product_descriptions
+  2  VALUES (1, RPAD('x', 5000, 'x'));
+
+1 row inserted.
+
+SQL>
+-- LENGTHB confirms that the stored description is 5,000 bytes, above the standard 4,000-byte limit.
+SQL> SELECT LENGTHB(description) AS description_bytes
+  2  FROM product_descriptions;
+
+DESCRIPTION_BYTES
+-----------------
+             5000
+
+1 row selected.
+----
+
+== Benefits
+
+Store text larger than 4,000 bytes in a regular character column while retaining ordinary SQL string operations.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/database/121/REFRN/GUID-D424D23B-0933-425F-BC69-9C0E6724693C.htm[Documentation]
+* link:https://docs.oracle.com/database/121/NEWFT/chapter12101.htm[Oracle Database 12.1.0.1 New Features]

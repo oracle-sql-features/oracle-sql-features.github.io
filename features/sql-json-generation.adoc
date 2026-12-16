@@ -1,0 +1,55 @@
+= SQL/JSON Generation Functions
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+`JSON_OBJECT` and `JSON_ARRAY` construct JSON values from SQL expressions.
+`JSON_OBJECTAGG` and `JSON_ARRAYAGG` aggregate multiple rows.
+This example returns one object with an ordered array of member IDs.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH members (member_id) AS (
+  SELECT 2 FROM dual UNION ALL
+  SELECT 1 FROM dual
+)
+SELECT JSON_OBJECT(
+         'teamId' VALUE 10,
+         'members' VALUE JSON_ARRAYAGG(member_id ORDER BY member_id)
+       ) AS team_json
+FROM members;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> WITH members (member_id) AS (
+  2    SELECT 2 FROM dual UNION ALL
+  3    SELECT 1 FROM dual
+  4  )
+  5  SELECT JSON_OBJECT(
+  6           'teamId' VALUE 10,
+  7           'members' VALUE JSON_ARRAYAGG(member_id ORDER BY member_id)
+  8         ) AS team_json
+  9  FROM members;
+
+-- The query returns one JSON object. The members array is sorted by member ID.
+TEAM_JSON
+--------------------------------
+{"teamId":10,"members":[1,2]}
+
+1 row selected.
+----
+
+== Benefits
+
+Build JSON from relational query results, with the database handling JSON escaping and value conversion.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/adjsn/generation.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/adjsn/changes.html[JSON Developer’s Guide changes in 12.2]

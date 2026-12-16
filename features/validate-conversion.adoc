@@ -1,0 +1,53 @@
+= VALIDATE_CONVERSION
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+`VALIDATE_CONVERSION` returns `1` when a value can be converted to the specified data type and `0` when conversion would fail.
+It also returns `1` for a null input. Use an explicit format model when input has a fixed format.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH inputs (raw_date) AS (
+  SELECT '2024-02-29' FROM dual UNION ALL
+  SELECT '2024-02-30' FROM dual
+)
+SELECT raw_date,
+       VALIDATE_CONVERSION(raw_date AS DATE, 'FXYYYY-MM-DD') AS valid
+FROM inputs
+ORDER BY raw_date;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> WITH inputs (raw_date) AS (
+  2    SELECT '2024-02-29' FROM dual UNION ALL
+  3    SELECT '2024-02-30' FROM dual
+  4  )
+  5  SELECT raw_date,
+  6         VALIDATE_CONVERSION(raw_date AS DATE, 'FXYYYY-MM-DD') AS valid
+  7  FROM inputs
+  8  ORDER BY raw_date;
+
+-- February 29 is valid in leap year 2024 and returns 1. February 30 returns 0.
+RAW_DATE        VALID
+---------- ----------
+2024-02-29          1
+2024-02-30          0
+
+2 rows selected.
+----
+
+== Benefits
+
+Identify malformed staging data and route invalid rows for review before converting them.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/VALIDATE_CONVERSION.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/newft/new-features.html[Oracle Database 12.2 New Features]

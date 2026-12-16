@@ -1,0 +1,69 @@
+= JSON Data Guide
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+The `JSON_DATAGUIDE` aggregate describes paths and observed data types across a set of JSON documents.
+It can produce a flat or hierarchical guide. A persistent guide maintained by a JSON search index can also support workflows that project JSON fields into relational columns.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH documents (payload) AS (
+  SELECT '{"product":"Notebook","stock":7}' FROM dual UNION ALL
+  SELECT '{"product":"Pencil","stock":3}' FROM dual
+)
+SELECT
+  JSON_SERIALIZE(
+    JSON_DATAGUIDE(payload)
+    pretty
+  ) AS shape
+FROM documents;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> WITH documents (payload) AS (
+  2    SELECT '{"product":"Notebook","stock":7}' FROM dual UNION ALL
+  3    SELECT '{"product":"Pencil","stock":3}' FROM dual
+  4  )
+  5  SELECT
+  6    JSON_SERIALIZE(
+  7      JSON_DATAGUIDE(payload)
+  8      pretty
+  9    ) AS shape
+ 10* FROM documents;
+
+SHAPE
+______________________________
+[
+  {
+    "o:path" : "$",
+    "type" : "object",
+    "o:length" : 32
+  },
+  {
+    "o:path" : "$.stock",
+    "type" : "number",
+    "o:length" : 1
+  },
+  {
+    "o:path" : "$.product",
+    "type" : "string",
+    "o:length" : 8
+  }
+]
+----
+
+== Benefits
+
+Discover the shape of an unfamiliar collection and use the observed fields to plan queries or relational views.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/adjsn/json-dataguide.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/adjsn/changes.html[JSON Developer’s Guide changes in 12.2]

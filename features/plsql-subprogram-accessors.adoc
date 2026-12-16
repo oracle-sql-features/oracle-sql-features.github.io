@@ -1,0 +1,116 @@
+= PL/SQL Accessor Lists for Packaged Subprograms
+:database-version: 12.2.0.1
+:database-category: plsql
+
+[[feature_summary]]
+
+In 12.2, `ACCESSIBLE BY` can restrict access to an individual subprogram within a package. Other package procedures can remain public.
+A subprogram's list can narrow access granted by a package-level list. The declaration and definition of the restricted subprogram must specify matching accessor lists.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+
+CREATE OR REPLACE PACKAGE billing_tasks AS
+  PROCEDURE status;
+  PROCEDURE rebuild_summary ACCESSIBLE BY (PROCEDURE billing_job);
+END billing_tasks;
+/
+
+CREATE OR REPLACE PACKAGE BODY billing_tasks AS
+  PROCEDURE status IS
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Billing ready');
+  END status;
+
+  PROCEDURE rebuild_summary ACCESSIBLE BY (PROCEDURE billing_job) IS
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Summary rebuilt');
+  END rebuild_summary;
+END billing_tasks;
+/
+
+CREATE OR REPLACE PROCEDURE billing_job IS
+BEGIN
+  billing_tasks.rebuild_summary;
+END;
+/
+
+EXEC billing_tasks.status
+EXEC billing_job
+EXEC billing_tasks.rebuild_summary
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> SET SERVEROUTPUT ON
+SQL>
+SQL> CREATE OR REPLACE PACKAGE billing_tasks AS
+  2    PROCEDURE status;
+  3    PROCEDURE rebuild_summary ACCESSIBLE BY (PROCEDURE billing_job);
+  4  END billing_tasks;
+  5  /
+
+Package BILLING_TASKS compiled
+
+SQL>
+SQL> CREATE OR REPLACE PACKAGE BODY billing_tasks AS
+  2    PROCEDURE status IS
+  3    BEGIN
+  4      DBMS_OUTPUT.PUT_LINE('Billing ready');
+  5    END status;
+  6
+  7    PROCEDURE rebuild_summary ACCESSIBLE BY (PROCEDURE billing_job) IS
+  8    BEGIN
+  9      DBMS_OUTPUT.PUT_LINE('Summary rebuilt');
+ 10    END rebuild_summary;
+ 11  END billing_tasks;
+ 12  /
+
+Package Body BILLING_TASKS compiled
+
+SQL>
+SQL> CREATE OR REPLACE PROCEDURE billing_job IS
+  2  BEGIN
+  3    billing_tasks.rebuild_summary;
+  4  END;
+  5  /
+
+Procedure BILLING_JOB compiled
+
+SQL>
+-- STATUS is public. BILLING_JOB is allowed to call the restricted REBUILD_SUMMARY procedure.
+SQL> EXEC billing_tasks.status
+Billing ready
+
+
+PL/SQL procedure successfully completed.
+
+SQL> EXEC billing_job
+Summary rebuilt
+
+
+PL/SQL procedure successfully completed.
+
+-- The direct call fails with PLS-00904 because it is outside the accessor list.
+SQL> EXEC billing_tasks.rebuild_summary
+BEGIN billing_tasks.rebuild_summary; END;
+      *
+ERROR at line 1:
+ORA-06550: line 1, column 7:
+PLS-00904: insufficient privilege to access object REBUILD_SUMMARY
+Help: https://docs.oracle.com/error-help/db/ora-06550/
+----
+
+== Benefits
+
+Keep public APIs and restricted routines in the same package and let the database enforce which named units can call the restricted routines.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/lnpls/ACCESSIBLE-BY-clause.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/lnpls/release-changes.html[PL/SQL changes in 12.2]

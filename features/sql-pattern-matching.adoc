@@ -1,0 +1,68 @@
+= SQL Row Pattern Matching
+:database-version: 12.1.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+`MATCH_RECOGNIZE` finds sequences in ordered rows using pattern variables defined by SQL conditions.
+This example finds a run of rising prices. `PARTITION BY` keeps each ticker separate, and `ONE ROW PER MATCH` returns the start and end of each run.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH prices (ticker, day_no, price) AS (
+  SELECT 'ABC', 1, 10 FROM dual UNION ALL
+  SELECT 'ABC', 2, 12 FROM dual UNION ALL
+  SELECT 'ABC', 3, 14 FROM dual UNION ALL
+  SELECT 'ABC', 4, 13 FROM dual
+)
+SELECT ticker, start_day, end_day
+FROM prices MATCH_RECOGNIZE (
+  PARTITION BY ticker
+  ORDER BY day_no
+  MEASURES FIRST(a.day_no) AS start_day,
+           LAST(b.day_no) AS end_day
+  ONE ROW PER MATCH
+  PATTERN (a b+)
+  DEFINE b AS b.price > PREV(b.price)
+);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> WITH prices (ticker, day_no, price) AS (
+  2    SELECT 'ABC', 1, 10 FROM dual UNION ALL
+  3    SELECT 'ABC', 2, 12 FROM dual UNION ALL
+  4    SELECT 'ABC', 3, 14 FROM dual UNION ALL
+  5    SELECT 'ABC', 4, 13 FROM dual
+  6  )
+  7  SELECT ticker, start_day, end_day
+  8  FROM prices MATCH_RECOGNIZE (
+  9    PARTITION BY ticker
+ 10    ORDER BY day_no
+ 11    MEASURES FIRST(a.day_no) AS start_day,
+ 12             LAST(b.day_no) AS end_day
+ 13    ONE ROW PER MATCH
+ 14    PATTERN (a b+)
+ 15    DEFINE b AS b.price > PREV(b.price)
+ 16  );
+
+-- The rising run for ABC starts on day 1 and ends on day 3. The lower price on day 4 ends the match.
+TIC  START_DAY    END_DAY
+--- ---------- ----------
+ABC          1          3
+
+1 row selected.
+----
+
+== Benefits
+
+Detect event sequences in a single query. The same approach can describe patterns in clickstreams, transactions, or sensor readings.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/database/121/DWHSG/pattern.htm[Documentation]
+* link:https://docs.oracle.com/database/121/NEWFT/chapter12101.htm[Oracle Database 12.1.0.1 New Features]

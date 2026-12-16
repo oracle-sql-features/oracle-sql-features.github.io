@@ -103,6 +103,39 @@ However, often such natural primary keys do not exist within the data records an
 
 Identity columns ensure that the value for a new row will always be unique by using an always incrementing integer value that will never be used twice.
 
+Instead of identity columns you can opt to use sequences as column defaults. The two features are very closely related, but there are subtle differences.
+
+Both approaches use a sequence to generate values.
+An *identity column* gets a private sequence that Oracle manages as part of the column definition.
+A *sequence-backed default* refers to a named sequence that you create and manage separately.
+
+[cols="1,2,2",options="header"]
+|===
+|Behavior
+|Identity column
+|`DEFAULT seq.NEXTVAL`
+
+|Omit the column on insert
+|Oracle generates a value.
+|Oracle generates a value.
+
+|Supply a value explicitly
+|`GENERATED ALWAYS` rejects it. `BY DEFAULT` accepts it.
+|Oracle uses the supplied value.
+
+|Insert an explicit `NULL`
+|`BY DEFAULT ON NULL` generates a value.
+|Plain `DEFAULT` leaves the value `NULL` if the column allows it. `DEFAULT ON NULL` generates a value.
+
+|Reuse the sequence
+|Oracle manages the sequence for one identity column.
+|Multiple tables or application code can use the same named sequence.
+|===
+
+Use an identity column when the generator belongs to one table.
+Use a named sequence when several tables need the same number series or callers need to obtain a number before inserting.
+Declare a `PRIMARY KEY` or `UNIQUE` constraint separately if the column must enforce uniqueness.
+
 == Further information
 
 * Availability: All Offerings

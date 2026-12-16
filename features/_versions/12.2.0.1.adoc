@@ -1,0 +1,13 @@
+= 12.2.0.1
+
+Oracle Database 12c Release 2 uses the release identifier 12.2.0.1.
+
+== Marquee Features
+
+* 128-byte identifiers for most schema objects
+* Column-level collations and case-insensitive search
+* SQL/JSON generation functions, JSON Data Guide, and PL/SQL JSON object types
+* Conversion error handling and LISTAGG overflow handling
+* Query-time external table overrides and automatic list partitioning
+
+For details, see link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/newft/new-features.html[Oracle Database 12c Release 2 New Features].

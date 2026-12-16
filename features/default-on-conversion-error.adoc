@@ -1,0 +1,52 @@
+= DEFAULT ON CONVERSION ERROR
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+Supported conversion functions can return a fallback when a value cannot be converted.
+The fallback must itself be valid for the target type. Errors raised while evaluating the input expression still propagate.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT CAST('invalid' AS NUMBER DEFAULT 0 ON CONVERSION ERROR)
+         AS fallback_number,
+       TO_CHAR(
+         TO_DATE('2024-02-30' DEFAULT '2024-02-29' ON CONVERSION ERROR,
+                 'FXYYYY-MM-DD'),
+         'YYYY-MM-DD'
+       ) AS fallback_date
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> SELECT CAST('invalid' AS NUMBER DEFAULT 0 ON CONVERSION ERROR)
+  2           AS fallback_number,
+  3         TO_CHAR(
+  4           TO_DATE('2024-02-30' DEFAULT '2024-02-29' ON CONVERSION ERROR,
+  5                   'FXYYYY-MM-DD'),
+  6           'YYYY-MM-DD'
+  7         ) AS fallback_date
+  8  FROM dual;
+
+-- The invalid number becomes 0, and the invalid February 30 date becomes February 29.
+FALLBACK_NUMBER FALLBACK_D
+--------------- ----------
+              0 2024-02-29
+
+1 row selected.
+----
+
+== Benefits
+
+Keep an import or report running when a bad input has a meaningful fallback. Use a separate validation pass if invalid values must be reported individually.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/CAST.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/TO_DATE.html[TO_DATE conversion fallback]

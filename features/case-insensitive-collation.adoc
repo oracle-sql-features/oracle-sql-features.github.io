@@ -1,0 +1,93 @@
+= Case-Insensitive Collation and Search
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+Declare a text column with `COLLATE BINARY_CI` to make comparisons against it case-insensitive.
+Use the `COLLATE` operator to apply a specific collation to an expression in a single query.
+The column declaration requires `COMPATIBLE` of at least 12.2 and `MAX_STRING_SIZE=EXTENDED`.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE product
+( id       NUMBER,
+  name     VARCHAR2(50) COLLATE BINARY_CI, -- _ci -> case-insensitive
+  comments VARCHAR2(500) -- inherits binary
+) DEFAULT COLLATION BINARY;
+
+INSERT INTO product (id, name, comments)
+VALUES (1, 'Oracle Database', null);
+
+INSERT INTO product (id, name, comments)
+VALUES (2, 'Activity-Based Management', null);
+
+INSERT INTO product (id, name, comments)
+VALUES (3, 'Business Intelligence', 'Replaces Reports');
+
+SELECT name, comments
+  FROM product
+ WHERE name LIKE '%BASE%' OR
+   -- specify runtime collation
+   comments COLLATE BINARY_CI LIKE '%REPORT%';
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> SELECT name, comments
+  2    FROM product
+  3   WHERE name LIKE '%BASE%' OR
+  4     -- specify runtime collation
+  5*    comments COLLATE BINARY_CI LIKE '%REPORT%';
+
+-- The first two rows match BASE in NAME. The third matches REPORT in COMMENTS.
+NAME                         COMMENTS
+____________________________ ___________________
+Oracle Database
+Activity-Based Management
+Business Intelligence        Replaces Reports
+----
+
+All three rows appear because `OR` keeps a row when either `LIKE` condition is true.
+The `%` wildcards let the match occur anywhere in the string.
+
+[cols="1,2,2",options="header"]
+|===
+|Row
+|`name LIKE '%BASE%'`
+|`comments COLLATE BINARY_CI LIKE '%REPORT%'`
+
+|Oracle Database
+|True. `Database` contains `base`.
+|Unknown because `comments` is `NULL`.
+
+|Activity-Based Management
+|True. `Based` contains `Base`.
+|Unknown because `comments` is `NULL`.
+
+|Business Intelligence
+|False. The name has no `base` substring.
+|True. `Reports` contains `Report`.
+|===
+
+The `name` column is declared with `BINARY_CI`, so its comparison is case-insensitive.
+The `comments` column inherits the table's case-sensitive `BINARY` collation.
+The explicit `COLLATE BINARY_CI` makes this particular comparison case-insensitive.
+
+The first two rows qualify because `TRUE OR UNKNOWN` evaluates to `TRUE`.
+The third qualifies because `FALSE OR TRUE` evaluates to `TRUE`.
+
+== Benefits
+
+Give every query the same comparison behavior for names or labels. A query can still choose a different collation where the comparison calls for one.
+
+Requires `max_string_size` to be set to `extended`.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/COLLATE-Operator.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/CREATE-TABLE.html[CREATE TABLE collation clauses]

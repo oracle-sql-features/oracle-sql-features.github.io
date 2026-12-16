@@ -1,0 +1,100 @@
+= PL/SQL DEPRECATE Pragma
+:database-version: 12.2.0.1
+:database-category: plsql
+
+[[feature_summary]]
+
+`PRAGMA DEPRECATE` marks a PL/SQL declaration as deprecated. An optional message can name its replacement.
+With compiler warnings enabled, the compiler reports the deprecated declaration and warns when another unit references it.
+
+[source,sql]
+[subs="verbatim"]
+----
+ALTER SESSION SET PLSQL_WARNINGS = 'ENABLE:ALL';
+
+CREATE OR REPLACE PROCEDURE old_total IS
+  PRAGMA DEPRECATE(old_total, 'Use calculate_total instead.');
+BEGIN
+  NULL;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE total_report IS
+BEGIN
+  old_total;
+END;
+/
+
+SELECT name, message_number
+FROM user_errors
+WHERE name IN ('OLD_TOTAL', 'TOTAL_REPORT')
+  AND message_number IN (6019, 6020)
+ORDER BY name;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> ALTER SESSION SET PLSQL_WARNINGS = 'ENABLE:ALL';
+
+Session altered.
+
+SQL>
+SQL> CREATE OR REPLACE PROCEDURE old_total IS
+  2    PRAGMA DEPRECATE(old_total, 'Use calculate_total instead.');
+  3  BEGIN
+  4    NULL;
+  5  END;
+  6  /
+
+Procedure OLD_TOTAL compiled
+
+
+Errors for PROCEDURE OLD_TOTAL:
+
+LINE/COL ERROR
+-------- -----------------------------------------------------------------
+1/1      PLW-05018: unit OLD_TOTAL omitted optional AUTHID clause; default value DEFINER used
+2/3      PLW-06019: entity OLD_TOTAL is deprecated
+SQL>
+SQL> CREATE OR REPLACE PROCEDURE total_report IS
+  2  BEGIN
+  3    old_total;
+  4  END;
+  5  /
+
+Procedure TOTAL_REPORT compiled
+
+
+Errors for PROCEDURE TOTAL_REPORT:
+
+LINE/COL ERROR
+-------- -----------------------------------------------------------------
+1/1      PLW-05018: unit TOTAL_REPORT omitted optional AUTHID clause; default value DEFINER used
+3/3      PLW-06020: reference to a deprecated entity: OLD_TOTAL declared in unit OLD_TOTAL[1,11].  Use calculate_total instead.
+SQL>
+-- PLW-06019 flags the deprecated procedure. PLW-06020 flags its use in TOTAL_REPORT.
+SQL> SELECT name, message_number
+  2  FROM user_errors
+  3  WHERE name IN ('OLD_TOTAL', 'TOTAL_REPORT')
+  4    AND message_number IN (6019, 6020)
+  5  ORDER BY name;
+
+NAME             MESSAGE_NUMBER
+---------------- --------------
+OLD_TOTAL                  6019
+TOTAL_REPORT               6020
+
+2 rows selected.
+----
+
+== Benefits
+
+Tell maintainers which APIs to migrate while keeping existing callers working during the transition.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/lnpls/DEPRECATE-pragma.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/lnpls/release-changes.html[PL/SQL changes in 12.2]
