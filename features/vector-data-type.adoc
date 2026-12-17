@@ -1,0 +1,48 @@
+= VECTOR Data Type and Conversions
+:database-version: 23.4
+:database-category: vector
+
+[[feature_summary]]
+
+The `VECTOR` type stores numeric embeddings. A column can fix the number of dimensions and the element format. Use `TO_VECTOR` and `FROM_VECTOR` to convert between embeddings and text.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE embeddings (id NUMBER, embedding VECTOR(3, FLOAT32));
+INSERT INTO embeddings VALUES (1, TO_VECTOR('[1,2,3]'));
+SELECT id, FROM_VECTOR(embedding RETURNING VARCHAR2) AS embedding_text
+FROM embeddings;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The three-dimensional embedding round-trips through the VECTOR column.
+SQL> CREATE TABLE embeddings (id NUMBER, embedding VECTOR(3, FLOAT32));
+
+Table EMBEDDINGS created.
+
+SQL>     INSERT INTO embeddings VALUES (1, TO_VECTOR('[1,2,3]'));
+
+1 row inserted.
+
+SQL>     SELECT id, FROM_VECTOR(embedding RETURNING VARCHAR2) AS embedding_text
+  2      FROM embeddings;
+
+        ID EMBEDDING_TEXT
+---------- -----------------------------------------------------------------
+         1 [1.0E+000,2.0E+000,3.0E+000]
+
+1 row selected.
+----
+
+== Benefits
+
+Store model embeddings in an explicit database type and exchange them with clients as structured text when needed.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/create-tables-using-vector-data-type.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

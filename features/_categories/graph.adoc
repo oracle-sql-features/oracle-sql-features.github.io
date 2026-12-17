@@ -1,0 +1,5 @@
+= Graph
+
+Oracle Database supports querying relational data as property graphs or through GraphQL.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/gphql/graphql-table-function.html[Oracle documentation]

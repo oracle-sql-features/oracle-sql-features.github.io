@@ -1,0 +1,42 @@
+= GeoJSON and Spatial Geometry Conversion
+:database-version: 18.3
+:database-category: json spatial
+
+[[feature_summary]]
+
+`SDO_UTIL.FROM_GEOJSON` converts GeoJSON geometry to `SDO_GEOMETRY`. `SDO_UTIL.TO_GEOJSON` serializes a geometry as GeoJSON.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT SDO_UTIL.TO_GEOJSON(
+         SDO_UTIL.FROM_GEOJSON('{"type":"Point","coordinates":[2,48]}')
+       ) AS point_json
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The GeoJSON result retains the point and its longitude and latitude.
+SQL> SELECT SDO_UTIL.TO_GEOJSON(
+  2               SDO_UTIL.FROM_GEOJSON('{"type":"Point","coordinates":[2,48]}')
+  3             ) AS point_json
+  4      FROM dual;
+
+POINT_JSON
+--------------------------------------------------------------------
+{ "type": "Point", "coordinates": [2, 48] }
+
+1 row selected.
+----
+
+== Benefits
+
+Exchange map geometry with applications and use the same value in database spatial functions.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/spatl/SDO_UTIL-reference.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

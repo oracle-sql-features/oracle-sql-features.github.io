@@ -1,0 +1,13 @@
+= 19c
+
+Oracle Database 19c added new ways to query and update JSON, manage partitioned data, and tune SQL workloads.
+
+== Marquee Features
+
+* *Hybrid partitioned tables.* Query partitions stored inside Oracle Database and partitions backed by external data through a single table.
+* *Simpler SQL/JSON queries.* Use the `NESTED` clause to project JSON fields alongside relational columns and use descendant paths to find fields at different depths.
+* *JSON generation and updates.* Derive keys from column names with `JSON_OBJECT`, apply patches with `JSON_MERGEPATCH`, and format documents with `JSON_SERIALIZE`. Map JSON to and from SQL object types, and detect GeoJSON with JSON Data Guide.
+* *`LISTAGG(DISTINCT ...)`.* Eliminate duplicate values before concatenating them into a string.
+* *Automatic indexing and real-time statistics.* Automate index management based on SQL workload and collect optimizer statistics during conventional DML.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/index.html[Oracle Database 19c New Features Guide].

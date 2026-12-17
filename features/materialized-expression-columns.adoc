@@ -1,0 +1,55 @@
+= Materialized Expression Columns
+:database-version: 23.7
+:database-category: sql
+
+[[feature_summary]]
+
+A materialized expression column stores its computed value when a row is written. A virtual column computes the expression when it is read.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE expression (
+  amount NUMBER,
+  virtual_total NUMBER AS (amount * 2) VIRTUAL,
+  stored_total NUMBER AS (amount * 3) MATERIALIZED
+);
+INSERT INTO expression (amount) VALUES (9);
+SELECT amount, virtual_total, stored_total FROM expression;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The virtual column returns 18 and the stored column returns 27. The definitions choose when each
+-- calculation happens.
+SQL> CREATE TABLE expression (
+  2        amount NUMBER,
+  3        virtual_total NUMBER AS (amount * 2) VIRTUAL,
+  4        stored_total NUMBER AS (amount * 3) MATERIALIZED
+  5      );
+
+Table EXPRESSION created.
+
+SQL>     INSERT INTO expression (amount) VALUES (9);
+
+1 row inserted.
+
+SQL>     SELECT amount, virtual_total, stored_total FROM expression;
+
+    AMOUNT VIRTUAL_TOTAL STORED_TOTAL
+---------- ------------- ------------
+         9            18           27
+
+1 row selected.
+----
+
+== Benefits
+
+Move calculation work to writes when the same expression is queried frequently.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/CREATE-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

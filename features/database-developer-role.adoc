@@ -1,0 +1,29 @@
+= Database Developer Role
+:database-version: 23.4
+:database-category: security
+
+[[feature_summary]]
+
+`DB_DEVELOPER_ROLE` bundles privileges for common application development tasks.
+
+[source,sql]
+[subs="verbatim"]
+----
+-- An authorized administrator grants the role to an existing development user.
+GRANT DB_DEVELOPER_ROLE TO app_developer;
+
+-- The developer can inspect the role granted to their own account.
+SELECT granted_role FROM user_role_privs
+WHERE granted_role = 'DB_DEVELOPER_ROLE';
+----
+
+NOTE: The grant requires an authorized administrator and an existing test user.
+
+== Benefits
+
+Provision the standard development capabilities with a single named role and manage additional privileges separately.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/configuring-privilege-and-role-authorization.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

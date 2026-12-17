@@ -1,0 +1,64 @@
+= Data Use Case Domains
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+A SQL domain bundles a data type and rules such as a check constraint, default, display expression, and ordering expression. Multiple columns can reuse the same domain.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE DOMAIN rating AS NUMBER
+  CONSTRAINT rating_check CHECK (rating BETWEEN 1 AND 5);
+CREATE TABLE reviews (rating NUMBER DOMAIN rating);
+INSERT INTO reviews VALUES (4);
+SELECT rating AS accepted_rating FROM reviews;
+INSERT INTO reviews VALUES (7);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The domain accepts 4 and its check constraint rejects 7.
+SQL> CREATE DOMAIN rating AS NUMBER
+  2        CONSTRAINT rating_check CHECK (rating BETWEEN 1 AND 5);
+
+Domain RATING created.
+
+SQL>     CREATE TABLE reviews (rating NUMBER DOMAIN rating);
+
+Table REVIEWS created.
+
+SQL>     INSERT INTO reviews VALUES (4);
+
+1 row inserted.
+
+SQL>     SELECT rating AS accepted_rating FROM reviews;
+
+ACCEPTED_RATING
+---------------
+              4
+
+1 row selected.
+
+SQL>     INSERT INTO reviews VALUES (7);
+
+Error starting at line : 13
+In command -
+    INSERT INTO reviews VALUES (7)
+Error report -
+ORA-11534: check constraint (DEMOUSER.SYS_C008993) involving column RATING due to domain constraint DEMOUSER.RATING_CHECK of domain DEMOUSER.RATING
+violated
+Help: https://docs.oracle.com/error-help/db/ora-11534/
+----
+
+== Benefits
+
+Define a business rule once and apply it consistently to columns that store the same kind of value.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-domain.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

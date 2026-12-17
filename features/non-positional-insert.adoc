@@ -1,0 +1,55 @@
+= Non-Positional INSERT
+:database-version: 23.9
+:database-category: sql
+
+[[feature_summary]]
+
+`INSERT ... SET` pairs each value with a target column. `INSERT ... BY NAME SELECT` matches source aliases to target names.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE named_insert (id NUMBER, label VARCHAR2(20), amount NUMBER);
+INSERT INTO named_insert SET label = 'first', amount = 5, id = 1;
+INSERT INTO named_insert (id, label, amount) BY NAME
+  SELECT 8 AS amount, 2 AS id, 'second' AS label FROM dual;
+SELECT id, label, amount FROM named_insert ORDER BY id;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The table contains the intended values even though both insert statements list the source columns in
+-- a different order.
+SQL> CREATE TABLE named_insert (id NUMBER, label VARCHAR2(20), amount NUMBER);
+
+Table NAMED_INSERT created.
+
+SQL>     INSERT INTO named_insert SET label = 'first', amount = 5, id = 1;
+
+1 row inserted.
+
+SQL>     INSERT INTO named_insert (id, label, amount) BY NAME
+  2        SELECT 8 AS amount, 2 AS id, 'second' AS label FROM dual;
+
+1 row inserted.
+
+SQL>     SELECT id, label, amount FROM named_insert ORDER BY id;
+
+        ID LABEL                    AMOUNT
+---------- -------------------- ----------
+         1 first                         5
+         2 second                        8
+
+2 rows selected.
+----
+
+== Benefits
+
+Make column mappings explicit when writing values or loading a query whose columns appear in a different order.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/INSERT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

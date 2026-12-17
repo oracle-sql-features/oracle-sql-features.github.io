@@ -1,0 +1,261 @@
+= Enhanced SQL Set Operators
+:database-version: 21.3
+:database-category: sql
+
+[[feature_summary]]
+
+Set operators combine the rows returned by two queries into one result. In Oracle Database 21c, `EXCEPT` is a synonym for `MINUS`, and `EXCEPT ALL`, `MINUS ALL`, and `INTERSECT ALL` let you compare how many times a row occurs in each input.
+
+== Set operators in Oracle Database 21c
+
+[cols="1,1,4",options="header"]
+|===
+|Operator |New in 21c |How it handles rows
+
+|`UNION`
+|No
+|Returns each row that appears in either input once.
+
+|`UNION ALL`
+|No
+|Returns every occurrence of each row from both inputs. The counts add together.
+
+|`INTERSECT`
+|No
+|Returns each row that appears in both inputs once.
+
+|`INTERSECT ALL`
+|Yes
+|Returns each shared row as many times as it occurs in the input with fewer copies of that row.
+
+|`MINUS`
+|No
+|Returns each row that appears only in the left input once.
+
+|`MINUS ALL`
+|Yes
+|Returns the left-side copies left over after subtracting the right-side count for each row.
+
+|`EXCEPT`
+|Yes
+|Same result as `MINUS`.
+
+|`EXCEPT ALL`
+|Yes
+|Same result as `MINUS ALL`.
+|===
+
+Oracle compares the complete selected row. Both queries must return the same number of columns, and corresponding columns must belong to the same data type group. Put `ORDER BY` at the end of the compound query to sort the combined result.
+
+== Examples of the 21c additions
+
+All four examples use the same inputs. The left query returns `1, 1, 1, 2, 3`, and the right query returns `1, 1, 3, 4`. The inputs use `UNION ALL` to preserve the repeated values.
+
+=== EXCEPT
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH left_rows (n) AS (
+  -- Left input has three copies of 1 and one each of 2 and 3.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+), right_rows (n) AS (
+  -- Right input has two copies of 1 and one each of 3 and 4.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+)
+-- Keep a left-side value only if it never appears on the right.
+SELECT n FROM left_rows
+EXCEPT
+SELECT n FROM right_rows
+ORDER BY n;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- 1 and 3 appear on the right, so EXCEPT removes them from the result.
+-- 4 appears only on the right. The only left-side value that remains is 2.
+SQL> WITH left_rows (n) AS (
+  2    -- Left input has three copies of 1 and one each of 2 and 3.
+  3    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  4    UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+  5  ), right_rows (n) AS (
+  6    -- Right input has two copies of 1 and one each of 3 and 4.
+  7    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  8    UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+  9  )
+ 10  -- Keep a left-side value only if it never appears on the right.
+ 11  SELECT n FROM left_rows
+ 12  EXCEPT
+ 13  SELECT n FROM right_rows
+ 14  ORDER BY n;
+
+         N
+----------
+         2
+
+1 row selected.
+----
+
+=== EXCEPT ALL
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH left_rows (n) AS (
+  -- Left input has three copies of 1 and one each of 2 and 3.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+), right_rows (n) AS (
+  -- Right input has two copies of 1 and one each of 3 and 4.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+)
+-- Subtract the right-side occurrences from the left-side occurrences.
+SELECT n FROM left_rows
+EXCEPT ALL
+SELECT n FROM right_rows
+ORDER BY n;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Two right-side copies of 1 cancel two of the three left-side copies.
+-- The single copy of 3 cancels out, and 2 has no match. The result is 1, 2.
+SQL> WITH left_rows (n) AS (
+  2    -- Left input has three copies of 1 and one each of 2 and 3.
+  3    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  4    UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+  5  ), right_rows (n) AS (
+  6    -- Right input has two copies of 1 and one each of 3 and 4.
+  7    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  8    UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+  9  )
+ 10  -- Subtract the right-side occurrences from the left-side occurrences.
+ 11  SELECT n FROM left_rows
+ 12  EXCEPT ALL
+ 13  SELECT n FROM right_rows
+ 14  ORDER BY n;
+
+         N
+----------
+         1
+         2
+
+2 rows selected.
+----
+
+=== MINUS ALL
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH left_rows (n) AS (
+  -- Left input has three copies of 1 and one each of 2 and 3.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+), right_rows (n) AS (
+  -- Right input has two copies of 1 and one each of 3 and 4.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+)
+-- Repeat the same subtraction with the equivalent Oracle spelling.
+SELECT n FROM left_rows
+MINUS ALL
+SELECT n FROM right_rows
+ORDER BY n;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- MINUS ALL subtracts the same counts as EXCEPT ALL. One copy of 1 remains,
+-- along with 2. Right-only values such as 4 contribute no rows.
+SQL> WITH left_rows (n) AS (
+  2    -- Left input has three copies of 1 and one each of 2 and 3.
+  3    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  4    UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+  5  ), right_rows (n) AS (
+  6    -- Right input has two copies of 1 and one each of 3 and 4.
+  7    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  8    UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+  9  )
+ 10  -- Repeat the same subtraction with the equivalent Oracle spelling.
+ 11  SELECT n FROM left_rows
+ 12  MINUS ALL
+ 13  SELECT n FROM right_rows
+ 14  ORDER BY n;
+
+         N
+----------
+         1
+         2
+
+2 rows selected.
+----
+
+=== INTERSECT ALL
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH left_rows (n) AS (
+  -- Left input has three copies of 1 and one each of 2 and 3.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+), right_rows (n) AS (
+  -- Right input has two copies of 1 and one each of 3 and 4.
+  SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+)
+-- Keep as many copies as both inputs can supply.
+SELECT n FROM left_rows
+INTERSECT ALL
+SELECT n FROM right_rows
+ORDER BY n;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Both inputs contain at least two copies of 1 and one of 3.
+-- INTERSECT ALL keeps those three rows. Plain INTERSECT would return 1 and 3 once each.
+SQL> WITH left_rows (n) AS (
+  2    -- Left input has three copies of 1 and one each of 2 and 3.
+  3    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  4    UNION ALL SELECT 2 FROM dual UNION ALL SELECT 3 FROM dual
+  5  ), right_rows (n) AS (
+  6    -- Right input has two copies of 1 and one each of 3 and 4.
+  7    SELECT 1 FROM dual UNION ALL SELECT 1 FROM dual
+  8    UNION ALL SELECT 3 FROM dual UNION ALL SELECT 4 FROM dual
+  9  )
+ 10  -- Keep as many copies as both inputs can supply.
+ 11  SELECT n FROM left_rows
+ 12  INTERSECT ALL
+ 13  SELECT n FROM right_rows
+ 14  ORDER BY n;
+
+         N
+----------
+         1
+         1
+         3
+
+3 rows selected.
+----
+
+== Benefits
+
+Use `EXCEPT` or `MINUS` to find missing values when only presence matters. Use `EXCEPT ALL` or `MINUS ALL` to find surplus occurrences during reconciliation, such as a duplicate transaction sent by one system. Use `INTERSECT ALL` to keep the occurrences that can be paired across both inputs.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/The-UNION-ALL-INTERSECT-MINUS-Operators.html[Oracle Database 21c SQL Language Reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/Changes-in-This-Release-for-Oracle-Database-SQL-Language-Reference.html[SQL changes in Oracle Database 21c]

@@ -1,0 +1,63 @@
+= JSON-Relational Duality Views
+:database-version: 23.4
+:database-category: json
+
+[[feature_summary]]
+
+A duality view exposes relational rows as JSON documents. View definitions can specify which operations are permitted on the underlying tables.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE dv_product (
+  product_id NUMBER PRIMARY KEY, product_name VARCHAR2(20)
+);
+INSERT INTO dv_product VALUES (1, 'Notebook');
+CREATE JSON RELATIONAL DUALITY VIEW product_doc AS
+  dv_product @insert @update {
+    _id: product_id
+    name: product_name
+  };
+SELECT JSON_VALUE(data, '$.name') AS product_name FROM product_doc;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The view exposes the relational product name through a JSON document.
+SQL> CREATE TABLE dv_product (
+  2        product_id NUMBER PRIMARY KEY, product_name VARCHAR2(20)
+  3      );
+
+Table DV_PRODUCT created.
+
+SQL> INSERT INTO dv_product VALUES (1, 'Notebook');
+
+1 row inserted.
+
+SQL> CREATE JSON RELATIONAL DUALITY VIEW product_doc AS
+  2        dv_product @insert @update {
+  3          _id: product_id
+  4          name: product_name
+  5        };
+
+View PRODUCT_DOC created.
+
+SQL> SELECT JSON_VALUE(data, '$.name') AS product_name FROM product_doc;
+
+PRODUCT_NAME
+--------------------
+Notebook
+
+1 row selected.
+----
+
+== Benefits
+
+Offer a document interface to applications while preserving relational storage and constraints.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-json-relational-duality-view.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

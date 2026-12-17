@@ -1,0 +1,58 @@
+= Bitwise Aggregate Functions
+:database-version: 21.3
+:database-category: sql
+
+[[feature_summary]]
+
+`BIT_AND_AGG`, `BIT_OR_AGG`, and `BIT_XOR_AGG` combine integer bit masks across a group.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH flags(mask) AS (
+  SELECT 6 FROM dual UNION ALL SELECT 3 FROM dual
+)
+SELECT BIT_AND_AGG(mask) AS both_bits, BIT_OR_AGG(mask) AS any_bits,
+       BIT_XOR_AGG(mask) AS odd_bits
+FROM flags;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Write each input mask in binary and line up the bits by place value.
+--                         4  2  1
+-- First row,  6 (110)     1  1  0
+-- Second row, 3 (011)     0  1  1
+-- BIT_AND_AGG             0  1  0
+--
+-- BIT_AND_AGG sets a result bit to 1 only when that bit is 1 in every input mask.
+-- Only the 2's place is set in both rows, so BOTH_BITS is binary 010, or decimal 2.
+-- BIT_OR_AGG sets a bit when any input has it set. All three places qualify,
+-- so ANY_BITS is binary 111, or decimal 7 (4 + 2 + 1).
+-- BIT_XOR_AGG sets a bit when an odd number of inputs have it set. The 4's and
+-- 1's places each occur once, and the 2's place occurs twice, so ODD_BITS is
+-- binary 101, or decimal 5 (4 + 1).
+SQL> WITH flags(mask) AS (
+  2    SELECT 6 FROM dual UNION ALL SELECT 3 FROM dual
+  3  )
+  4  SELECT BIT_AND_AGG(mask) AS both_bits, BIT_OR_AGG(mask) AS any_bits,
+  5         BIT_XOR_AGG(mask) AS odd_bits
+  6  FROM flags;
+
+ BOTH_BITS   ANY_BITS   ODD_BITS
+---------- ---------- ----------
+         2          7          5
+
+1 row selected.
+----
+
+== Benefits
+
+Summarize flags as shared bits, bits present in any row, or bits set an odd number of times.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/BIT_AND_AGG.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

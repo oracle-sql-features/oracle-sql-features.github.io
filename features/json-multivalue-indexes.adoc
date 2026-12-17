@@ -1,0 +1,130 @@
+= JSON Multivalue Indexes
+:database-version: 21.3
+:database-category: json
+
+[[feature_summary]]
+
+A JSON multivalue index lets Oracle index several scalar values from a single row in a column of the native `JSON` data type. That makes it possible to use an index to find documents containing a particular array element, or a particular field value in an array of objects.
+
+== Index and query the same JSON path
+
+The index below follows the `stock` field. The `number()` item method tells Oracle to index its values as numbers, including strings such as `"4"` that can be converted to numbers. Use `numberOnly()` in both the index and the query when only JSON numbers should match.
+
+In the query, `$` refers to the document and `@` refers to the item being tested. `JSON_EXISTS` is true if at least one element satisfies the filter. As a result, `COUNT(*)` counts matching documents even if one of them contains several matching elements.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE json_index (payload JSON);
+
+CREATE MULTIVALUE INDEX json_idx
+  ON json_index j (j.payload.stock.number());
+
+INSERT INTO json_index VALUES (JSON('{"stock":[1,4,4]}'));
+INSERT INTO json_index VALUES (JSON('{"stock":[2]}'));
+INSERT INTO json_index VALUES (JSON('{"stock":["4"]}'));
+
+SELECT COUNT(*) AS matched
+FROM json_index j
+WHERE JSON_EXISTS(j.payload, '$.stock?(@.number() == 4)');
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first document counts once even though it contains two copies of 4.
+-- The third document also matches because number() converts the string "4".
+SQL> CREATE TABLE json_index (payload JSON);
+
+Table JSON_INDEX created.
+
+SQL>
+SQL> CREATE MULTIVALUE INDEX json_idx
+  2    ON json_index j (j.payload.stock.number());
+
+Multivalue INDEX created.
+
+SQL>
+SQL> INSERT INTO json_index VALUES (JSON('{"stock":[1,4,4]}'));
+
+1 row inserted.
+
+SQL> INSERT INTO json_index VALUES (JSON('{"stock":[2]}'));
+
+1 row inserted.
+
+SQL> INSERT INTO json_index VALUES (JSON('{"stock":["4"]}'));
+
+1 row inserted.
+
+SQL>
+SQL> SELECT COUNT(*) AS matched
+  2  FROM json_index j
+  3  WHERE JSON_EXISTS(j.payload, '$.stock?(@.number() == 4)');
+
+   MATCHED
+----------
+         2
+
+1 row selected.
+
+----
+
+== Check the execution plan
+
+The number of matching documents tells you what the predicate returned. The execution plan tells you how Oracle found them. This small example uses an `INDEX` hint to demonstrate the index access path. For an application query, check the plan of the statement you actually run, since the optimizer can choose a full table scan when it estimates that a scan will cost less.
+
+[source,sql]
+[subs="verbatim"]
+----
+EXPLAIN PLAN SET STATEMENT_ID = 'JSON_STOCK_MVI' FOR
+SELECT /*+ INDEX(j json_idx) */ COUNT(*) AS matched
+FROM json_index j
+WHERE JSON_EXISTS(j.payload, '$.stock?(@.number() == 4)');
+
+SELECT plan_table_output
+FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE', 'JSON_STOCK_MVI', 'BASIC'));
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- INDEX RANGE SCAN (MULTI VALUE) on JSON_IDX shows that the plan uses the index.
+SQL> EXPLAIN PLAN SET STATEMENT_ID = 'JSON_STOCK_MVI' FOR
+  2  SELECT /*+ INDEX(j json_idx) */ COUNT(*) AS matched
+  3  FROM json_index j
+  4  WHERE JSON_EXISTS(j.payload, '$.stock?(@.number() == 4)');
+
+Explained.
+
+SQL>
+SQL> SELECT plan_table_output
+  2  FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE', 'JSON_STOCK_MVI', 'BASIC'));
+
+PLAN_TABLE_OUTPUT
+-------------------------------------------------------------------------------------
+Plan hash value: 4076636257
+
+----------------------------------------------------
+| Id  | Operation                       | Name     |
+----------------------------------------------------
+|   0 | SELECT STATEMENT                |          |
+|   1 |  SORT AGGREGATE                 |          |
+|   2 |   INDEX RANGE SCAN (MULTI VALUE)| JSON_IDX |
+----------------------------------------------------
+
+9 rows selected.
+
+----
+
+== Benefits
+
+A multivalue index can speed up selective membership queries on fields such as tags, codes, or identifiers while keeping the arrays in the document. Each indexed document can contribute multiple keys, so larger arrays can also mean more index storage and more work when the indexed values change.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/adjsn/indexes-for-json-data.html[Oracle documentation on indexes for JSON data]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/adjsn/condition-JSON_EXISTS.html[JSON_EXISTS reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

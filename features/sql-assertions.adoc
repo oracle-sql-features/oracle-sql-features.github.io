@@ -1,0 +1,73 @@
+= SQL Assertions
+:database-version: 23.26.1
+:database-category: sql
+
+[[feature_summary]]
+
+An assertion declares a constraint spanning multiple rows or tables. A rule can use `NOT EXISTS` to express that no conflicting rows may exist.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE assert_history (
+  id NUMBER PRIMARY KEY, worker_id NUMBER NOT NULL,
+  start_date DATE, end_date DATE
+);
+CREATE ASSERTION no_overlap CHECK (NOT EXISTS (
+  SELECT 1 FROM assert_history a, assert_history b
+  WHERE a.worker_id = b.worker_id AND a.ROWID <> b.ROWID
+    AND a.start_date < b.end_date AND b.start_date < a.end_date
+));
+INSERT INTO assert_history VALUES
+  (1, 7, DATE '2026-01-01', DATE '2026-02-01');
+INSERT INTO assert_history VALUES
+  (2, 7, DATE '2026-01-15', DATE '2026-03-01');
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first row satisfies the rule. Oracle rejects the second row because it overlaps for the same
+-- worker.
+SQL> CREATE TABLE assert_history (
+  2        id NUMBER PRIMARY KEY, worker_id NUMBER NOT NULL,
+  3        start_date DATE, end_date DATE
+  4      );
+
+Table ASSERT_HISTORY created.
+
+SQL>     CREATE ASSERTION no_overlap CHECK (NOT EXISTS (
+  2        SELECT 1 FROM assert_history a, assert_history b
+  3        WHERE a.worker_id = b.worker_id AND a.ROWID <> b.ROWID
+  4          AND a.start_date < b.end_date AND b.start_date < a.end_date
+  5      ));
+
+Assertion NO_OVERLAP created.
+
+SQL>     INSERT INTO assert_history VALUES
+  2        (1, 7, DATE '2026-01-01', DATE '2026-02-01');
+
+1 row inserted.
+
+SQL>     INSERT INTO assert_history VALUES
+  2        (2, 7, DATE '2026-01-15', DATE '2026-03-01');
+
+Error starting at line : 19
+In command -
+    INSERT INTO assert_history VALUES
+      (2, 7, DATE '2026-01-15', DATE '2026-03-01')
+Error at Command Line : 19 Column : 17
+Error report -
+SQL Error: ORA-08601: Assertion (DEMOUSER.NO_OVERLAP) violated.
+Help: https://docs.oracle.com/error-help/db/ora-08601/
+----
+
+== Benefits
+
+Enforce rules such as nonoverlapping effective dates centrally for every writer.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-assertion.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]

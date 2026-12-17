@@ -1,0 +1,57 @@
+= JSON_SERIALIZE
+:database-version: 19.3
+:database-category: json
+
+[[feature_summary]]
+
+`JSON_SERIALIZE` converts JSON data into a textual representation. For display, choose `VARCHAR2` or `CLOB`. `PRETTY` adds indentation and line breaks. The example starts with JSON stored as a `BLOB` and returns formatted `VARCHAR2` text.
+
+Choose `RETURNING CLOB` when the formatted document can exceed the chosen `VARCHAR2` length. Use `JSON_VALUE` to display an individual scalar field, or `JSON_QUERY` to select an object or array before serializing it.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH documents (payload) AS (
+  SELECT TO_BLOB(UTL_RAW.CAST_TO_RAW('{"city":"Paris","tags":["store","pickup"]}'))
+  FROM dual
+)
+SELECT JSON_SERIALIZE(payload RETURNING VARCHAR2(100) PRETTY ERROR ON ERROR) AS formatted
+FROM documents;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The BLOB contains JSON bytes. JSON_SERIALIZE returns the full object as indented text.
+SQL> WITH documents (payload) AS (
+  2    SELECT TO_BLOB(UTL_RAW.CAST_TO_RAW('{"city":"Paris","tags":["store","pickup"]}'))
+  3    FROM dual
+  4  )
+  5  SELECT JSON_SERIALIZE(payload RETURNING VARCHAR2(100) PRETTY ERROR ON ERROR) AS formatted
+  6  FROM documents;
+
+FORMATTED
+----------------------------------------------------------------------------------------------------
+{
+  "city" : "Paris",
+  "tags" :
+  [
+    "store",
+    "pickup"
+  ]
+}
+
+
+1 row selected.
+
+----
+
+== Benefits
+
+Display a document in a SQL client or export it as readable text without moving formatting logic into application code.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/JSON_SERIALIZE.html[JSON_SERIALIZE reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/application-development.html[Oracle New Features Guide]

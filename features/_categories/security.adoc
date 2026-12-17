@@ -1,0 +1,5 @@
+= Security and Access
+
+These features govern database access, restrict changes, and support verifiable retention of application records.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/index.html[Oracle documentation]

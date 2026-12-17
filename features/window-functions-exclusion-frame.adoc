@@ -43,39 +43,41 @@ fetch first 5 rows only;
 [source,sql]
 [subs="verbatim"]
 ----
+-- This account could not query HR.EMPLOYEES. Oracle returned ORA-00942.
 SQL> alter session set nls_date_format = 'DD-MON-YYYY';
 
 Session altered.
 
 SQL> select hire_date
-  2    , count(*) over ( 
+  2    , count(*) over (
   3        -- include all previous rows; default
-  4        hire_w rows unbounded preceding exclude no others 
+  4        hire_w rows unbounded preceding exclude no others
   5      ) include_all
-  6    , count(*) over ( 
+  6    , count(*) over (
   7        -- omit this row from the count
-  8        hire_w rows unbounded preceding exclude current row 
+  8        hire_w rows unbounded preceding exclude current row
   9      ) omit_current
- 10    , count(*) over ( 
+ 10    , count(*) over (
  11         -- omit all rows with the same value for hire_date as this
- 12         hire_w rows unbounded preceding exclude group 
+ 12         hire_w rows unbounded preceding exclude group
  13      ) omit_group
- 14    , count(*) over ( 
+ 14    , count(*) over (
  15         -- omit other rows with the same value for hire_date as this
- 16         hire_w rows unbounded preceding exclude ties 
+ 16         hire_w rows unbounded preceding exclude ties
  17      ) omit_ties
  18  from   hr.employees
  19  where  hire_date >= date'2015-03-03'
  20  window hire_w as ( order by hire_date )
- 21  fetch first 5 rows only;
+ 21* fetch first 5 rows only;
 
-HIRE_DATE   INCLUDE_ALL OMIT_CURRENT OMIT_GROUP  OMIT_TIES
------------ ----------- ------------ ---------- ----------
-03-MAR-2015           1            0          0          1
-10-MAR-2015           2            1          1          2
-10-MAR-2015           3            2          1          2
-11-MAR-2015           4            3          3          4
-19-MAR-2015           5            4          4          5
+HIRE_DATE         INCLUDE_ALL    OMIT_CURRENT    OMIT_GROUP    OMIT_TIES
+______________ ______________ _______________ _____________ ____________
+03-MAR-2015                 1               0             0            1
+10-MAR-2015                 2               1             1            2
+10-MAR-2015                 3               2             1            2
+11-MAR-2015                 4               3             3            4
+19-MAR-2015                 5               4             4            5
+
 ----
 
 == Benefits

@@ -1,0 +1,58 @@
+= Simplified Table and Scalar Macros
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+`CREATE MACRO` declares table or scalar SQL macros directly. A table macro can accept a table argument and a scalar macro returns an expression.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE MACRO first_two (input_table TABLE) IS
+  SELECT * FROM input_table FETCH FIRST 2 ROWS ONLY;
+CREATE MACRO full_name (given VARCHAR2, family VARCHAR2) IS
+  family || ', ' || given;
+SELECT full_name('Ada', 'Lovelace') AS formatted_name FROM dual;
+SELECT COUNT(*) AS returned_rows FROM first_two(dual);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The scalar macro formats the name and the table macro accepts DUAL as an input row source.
+SQL> CREATE MACRO first_two (input_table TABLE) IS
+  2        SELECT * FROM input_table FETCH FIRST 2 ROWS ONLY;
+
+Macro FIRST_TWO created.
+
+SQL>     CREATE MACRO full_name (given VARCHAR2, family VARCHAR2) IS
+  2        family || ', ' || given;
+
+Macro FULL_NAME created.
+
+SQL>     SELECT full_name('Ada', 'Lovelace') AS formatted_name FROM dual;
+
+FORMATTED_NAME
+--------------------------
+Lovelace, Ada
+
+1 row selected.
+
+SQL>     SELECT COUNT(*) AS returned_rows FROM first_two(dual);
+
+RETURNED_ROWS
+-------------
+            1
+
+1 row selected.
+----
+
+== Benefits
+
+Write reusable parameterized SQL with a direct definition syntax.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

@@ -1,0 +1,40 @@
+= JSON_ID Operator
+:database-version: 23.5
+:database-category: json
+
+[[feature_summary]]
+
+`JSON_ID` generates a document identifier as an OID or UUID represented by a SQL `RAW` value.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT UTL_RAW.LENGTH(JSON_ID('OID')) AS oid_bytes,
+       UTL_RAW.LENGTH(JSON_ID('UUID')) AS uuid_bytes
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- OID and UUID requests return 12-byte and 16-byte values respectively.
+SQL> SELECT UTL_RAW.LENGTH(JSON_ID('OID')) AS oid_bytes,
+  2             UTL_RAW.LENGTH(JSON_ID('UUID')) AS uuid_bytes
+  3      FROM dual;
+
+ OID_BYTES UUID_BYTES
+---------- ----------
+        12         16
+
+1 row selected.
+----
+
+== Benefits
+
+Generate identifiers in SQL for documents that will be written to collections.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/json.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

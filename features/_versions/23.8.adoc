@@ -1,0 +1,5 @@
+= 23.8
+
+This update adds JSON type modifiers and dynamic statistics for PL/SQL table functions.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

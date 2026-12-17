@@ -1,0 +1,30 @@
+= Priority Transactions
+:database-version: 23.4
+:database-category: sql performance
+
+[[feature_summary]]
+
+A session can assign a transaction priority. Configured wait targets let Oracle roll back a lower-priority blocker when a higher-priority transaction has waited long enough.
+
+[source,sql]
+[subs="verbatim"]
+----
+-- Session 1
+ALTER SESSION SET TXN_PRIORITY = LOW;
+UPDATE sales_orders SET status = 'pending' WHERE order_id = 1;
+
+-- Session 2, after an administrator configures the relevant wait target
+ALTER SESSION SET TXN_PRIORITY = HIGH;
+UPDATE sales_orders SET status = 'ready' WHERE order_id = 1;
+----
+
+NOTE: Showing the priority rollback requires two sessions and an administrator-configured wait target.
+
+== Benefits
+
+Reduce how long work with a defined priority can be delayed by a lower-priority transaction.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/admin/managing-transactions.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

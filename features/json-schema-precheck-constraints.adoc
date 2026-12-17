@@ -1,0 +1,52 @@
+= PRECHECK Constraints in Generated JSON Schemas
+:database-version: 23.4
+:database-category: json
+
+[[feature_summary]]
+
+The `PRECHECK` modifier controls whether a constraint participates in application-side JSON schema validation. `ENABLE` or `DISABLE` separately controls database enforcement.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE precheck (
+  quantity NUMBER CONSTRAINT qty_check CHECK (quantity > 0) ENABLE PRECHECK,
+  internal_code NUMBER CONSTRAINT internal_check CHECK (internal_code > 0) ENABLE NOPRECHECK
+);
+SELECT constraint_name, status, precheck
+FROM user_constraints WHERE table_name = 'PRECHECK'
+ORDER BY constraint_name;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Both constraints are enabled in the database, and their PRECHECK flags differ.
+SQL> CREATE TABLE precheck (
+  2        quantity NUMBER CONSTRAINT qty_check CHECK (quantity > 0) ENABLE PRECHECK,
+  3        internal_code NUMBER CONSTRAINT internal_check CHECK (internal_code > 0) ENABLE NOPRECHECK
+  4      );
+
+Table PRECHECK created.
+
+SQL>     SELECT constraint_name, status, precheck
+  2      FROM user_constraints WHERE table_name = 'PRECHECK'
+  3      ORDER BY constraint_name;
+
+CONSTRAINT_NAME          STATUS   PRECHECK
+------------------------ -------- ----------
+INTERNAL_CHECK           ENABLED  NOPRECHECK
+QTY_CHECK                ENABLED  PRECHECK
+
+2 rows selected.
+----
+
+== Benefits
+
+Share suitable constraints with clients while retaining database-only rules when a check is unsuitable for JSON schema validation.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/constraint.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

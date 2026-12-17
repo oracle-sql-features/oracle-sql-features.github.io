@@ -1,0 +1,39 @@
+= Enhanced SQL Error Messages
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+Oracle expanded several diagnostics to identify the failing object, expression, or connection detail. `ERROR_MESSAGE_DETAILS` controls additional details for supported errors.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT TO_NUMBER('abc') AS converted FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The conversion fails and the diagnostic identifies the input that cannot be converted to a number.
+SQL> SELECT TO_NUMBER('abc') AS converted FROM dual;
+
+Error starting at line : 8
+In command -
+SELECT TO_NUMBER('abc') AS converted FROM dual
+Error at Command Line : 8 Column : 18
+Error report -
+SQL Error: ORA-01722: unable to convert string value containing 'a' to a number:
+ORA-03302: (ORA-01722 details) invalid string value: abc
+Help: https://docs.oracle.com/error-help/db/ora-01722/
+----
+
+== Benefits
+
+Debug failed statements with more context about the value or expression that Oracle could not process.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ERROR_MESSAGE_DETAILS.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

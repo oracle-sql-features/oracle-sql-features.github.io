@@ -1,0 +1,46 @@
+= Staging Tables
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+`FOR STAGING` declares a heap table intended for transient ingestion workloads.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE stage (id NUMBER, payload VARCHAR2(100)) FOR STAGING;
+INSERT INTO stage VALUES (1, 'incoming');
+SELECT id, payload FROM stage;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The staging table is usable through ordinary INSERT and SELECT statements.
+SQL> CREATE TABLE stage (id NUMBER, payload VARCHAR2(100)) FOR STAGING;
+
+Table STAGE created.
+
+SQL>     INSERT INTO stage VALUES (1, 'incoming');
+
+1 row inserted.
+
+SQL>     SELECT id, payload FROM stage;
+
+        ID PAYLOAD
+---------- --------------------
+         1 incoming
+
+1 row selected.
+----
+
+== Benefits
+
+Choose storage defaults designed for short-lived staging data that is loaded, processed, and cleared frequently.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/CREATE-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

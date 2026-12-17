@@ -1,0 +1,139 @@
+= Suppress PL/SQL Warning 6009 for an Error Handler
+:database-version: 21.3
+:database-category: plsql
+
+[[feature_summary]]
+
+`PRAGMA SUPPRESSES_WARNING_6009` marks a subprogram that can be called as the last action in a `WHEN OTHERS` handler without triggering compile-time warning `PLW-06009`. Use it when that subprogram deliberately propagates the error and the compiler would otherwise warn at the call site.
+
+In this example, `logging` writes a message and calls `RAISE_APPLICATION_ERROR` to propagate an application error to the caller. The third argument, `TRUE`, adds the application error to the existing stack and preserves the original error there. A bare `RAISE;` can re-raise the current exception inside its handler. Here, `logging` runs in a separate procedure body, so it uses `RAISE_APPLICATION_ERROR`.
+
+[source,sql]
+[subs="verbatim"]
+----
+ALTER SESSION SET PLSQL_WARNINGS = 'ENABLE:(6009)';
+
+CREATE TABLE logging_table (msg VARCHAR2(2000));
+
+CREATE PROCEDURE logging (err VARCHAR2) AS
+  PRAGMA SUPPRESSES_WARNING_6009(logging);
+BEGIN
+  INSERT INTO logging_table (msg) VALUES (err);
+  RAISE_APPLICATION_ERROR(-20001, err, TRUE);
+END;
+/
+
+CREATE PROCEDURE do_stuff AS
+BEGIN
+  -- Simulate an exception from the application's work.
+  RAISE NO_DATA_FOUND;
+EXCEPTION
+  WHEN OTHERS THEN logging('Error details');
+END;
+/
+
+SELECT o.object_name, o.status, COUNT(e.sequence) AS warning_6009
+FROM user_objects o
+LEFT JOIN user_errors e
+  ON e.name = o.object_name AND e.type = o.object_type
+  AND e.attribute = 'WARNING' AND e.message_number = 6009
+WHERE o.object_name IN ('DO_STUFF', 'LOGGING') AND o.object_type = 'PROCEDURE'
+GROUP BY o.object_name, o.status
+ORDER BY o.object_name;
+
+BEGIN
+  do_stuff;
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Warning 6009 is enabled. The last statement of WHEN OTHERS in DO_STUFF
+-- calls LOGGING, so the compiler would normally flag that call site.
+-- The developer knows LOGGING always raises an error after the insert.
+-- The pragma tells the compiler to accept the call as the handler's last
+-- action. Both procedures are VALID, and DO_STUFF has zero warnings for 6009.
+-- Removing only the pragma and recompiling DO_STUFF brings back the warning.
+-- The final call fails at runtime. ORA-20001 is the application error, and
+-- ORA-01403 in the same stack is the original NO_DATA_FOUND exception.
+SQL> ALTER SESSION SET PLSQL_WARNINGS = 'ENABLE:(6009)';
+
+Session altered.
+
+SQL>
+SQL> CREATE TABLE logging_table (msg VARCHAR2(2000));
+
+Table LOGGING_TABLE created.
+
+SQL>
+SQL> CREATE PROCEDURE logging (err VARCHAR2) AS
+  2    PRAGMA SUPPRESSES_WARNING_6009(logging);
+  3  BEGIN
+  4    INSERT INTO logging_table (msg) VALUES (err);
+  5    RAISE_APPLICATION_ERROR(-20001, err, TRUE);
+  6  END;
+  7  /
+
+Procedure LOGGING compiled
+
+SQL>
+SQL> CREATE PROCEDURE do_stuff AS
+  2  BEGIN
+  3    -- Simulate an exception from the application's work.
+  4    RAISE NO_DATA_FOUND;
+  5  EXCEPTION
+  6    WHEN OTHERS THEN logging('Error details');
+  7  END;
+  8  /
+
+Procedure DO_STUFF compiled
+
+SQL>
+SQL> SELECT o.object_name, o.status, COUNT(e.sequence) AS warning_6009
+  2  FROM user_objects o
+  3  LEFT JOIN user_errors e
+  4    ON e.name = o.object_name AND e.type = o.object_type
+  5    AND e.attribute = 'WARNING' AND e.message_number = 6009
+  6  WHERE o.object_name IN ('DO_STUFF', 'LOGGING') AND o.object_type = 'PROCEDURE'
+  7  GROUP BY o.object_name, o.status
+  8  ORDER BY o.object_name;
+
+OBJECT_NAME  STATUS  WARNING_6009
+------------ ------- ------------
+DO_STUFF     VALID              0
+LOGGING      VALID              0
+
+2 rows selected.
+
+SQL>
+SQL> BEGIN
+  2    do_stuff;
+  3  END;
+  4  /
+BEGIN
+*
+ERROR at line 1:
+ORA-20001: Error details
+ORA-06512: at "DEMOUSER.LOGGING", line 5
+ORA-06512: at "DEMOUSER.DO_STUFF", line 6
+ORA-01403: no data found
+ORA-06512: at "DEMOUSER.DO_STUFF", line 4
+ORA-06512: at line 2
+Help: https://docs.oracle.com/error-help/db/ora-20001/
+
+----
+
+The insert into `logging_table` participates in the caller's transaction. In the example, the error escapes the anonymous block and Oracle rolls back the insert along with the failed call.
+
+== Benefits
+
+Keep the warning enabled for general exception handling and suppress it for a deliberate delegation pattern.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/Supresses-warning-pragma-6009.html[Oracle documentation on the pragma]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/plsql-error-handling.html[Oracle documentation on raising exceptions]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

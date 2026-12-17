@@ -1,0 +1,70 @@
+= Concurrent On-Commit Refresh of Materialized Views
+:database-version: 23.4
+:database-category: performance sql
+
+[[feature_summary]]
+
+`ENABLE CONCURRENT REFRESH` allows eligible fast-refresh on-commit materialized views to use concurrent refresh when transactions change disjoint parts of the underlying data.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE mv_base (id NUMBER PRIMARY KEY, customer_id NUMBER NOT NULL);
+CREATE MATERIALIZED VIEW LOG ON mv_base
+  WITH ROWID, SEQUENCE (customer_id) INCLUDING NEW VALUES;
+CREATE MATERIALIZED VIEW order_summary
+  REFRESH FAST ON COMMIT ENABLE CONCURRENT REFRESH
+AS SELECT customer_id, COUNT(*) AS order_count
+   FROM mv_base GROUP BY customer_id;
+INSERT INTO mv_base VALUES (1, 100);
+COMMIT;
+SELECT customer_id, order_count FROM order_summary;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- After COMMIT, the fast-refresh view contains one order. Multiple sessions are needed to observe
+-- concurrent refresh.
+SQL> CREATE TABLE mv_base (id NUMBER PRIMARY KEY, customer_id NUMBER NOT NULL);
+
+Table MV_BASE created.
+
+SQL>     CREATE MATERIALIZED VIEW LOG ON mv_base
+  2        WITH ROWID, SEQUENCE (customer_id) INCLUDING NEW VALUES;
+
+Materialized view log MV_BASE created.
+
+SQL>     CREATE MATERIALIZED VIEW order_summary
+  2        REFRESH FAST ON COMMIT ENABLE CONCURRENT REFRESH
+  3      AS SELECT customer_id, COUNT(*) AS order_count
+  4         FROM mv_base GROUP BY customer_id;
+
+Materialized view ORDER_SUMMARY created.
+
+SQL>     INSERT INTO mv_base VALUES (1, 100);
+
+1 row inserted.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     SELECT customer_id, order_count FROM order_summary;
+
+CUSTOMER_ID ORDER_COUNT
+----------- -----------
+        100           1
+
+1 row selected.
+----
+
+== Benefits
+
+Reduce contention during refresh when multiple sessions commit independent changes.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/CREATE-MATERIALIZED-VIEW.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

@@ -1,0 +1,41 @@
+= BAR_CHART Function
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+`BAR_CHART` converts a numeric value to a text bar using a chosen range and width. A custom character can make the output portable.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT BAR_CHART(25, 100, 0, 20, '#') AS quarter_bar,
+       BAR_CHART(75, 100, 0, 20, '#') AS three_quarter_bar
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- At a width of 20, 25 and 75 produce bars of five and fifteen characters respectively.
+SQL> SELECT BAR_CHART(25, 100, 0, 20, '#') AS quarter_bar,
+  2             BAR_CHART(75, 100, 0, 20, '#') AS three_quarter_bar
+  3      FROM dual;
+
+QUARTER_BAR     THREE_QUARTER_BAR
+--------------- --------------------
+#####           ###############
+
+
+
+1 row selected.
+----
+
+== Benefits
+
+Add a quick visual comparison to SQL client output or text reports.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

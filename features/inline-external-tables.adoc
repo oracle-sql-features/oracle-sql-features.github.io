@@ -1,0 +1,35 @@
+= Inline External Tables
+:database-version: 18.3
+:database-category: sql
+
+[[feature_summary]]
+
+An `EXTERNAL` row source defines an external table inside a query. Its column list, access driver, directory, and location apply to that statement.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT sensor_id
+FROM EXTERNAL (
+  (sensor_id NUMBER)
+  TYPE ORACLE_LOADER
+  DEFAULT DIRECTORY sensor_files
+  ACCESS PARAMETERS (
+    RECORDS DELIMITED BY NEWLINE
+    FIELDS TERMINATED BY ','
+  )
+  LOCATION ('metrics.csv')
+  REJECT LIMIT UNLIMITED
+);
+----
+
+NOTE: The example needs an Oracle directory named `SENSOR_FILES` and a server-side `metrics.csv` readable through that directory.
+
+== Benefits
+
+Read a one-off file without creating and dropping a schema-level external table.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

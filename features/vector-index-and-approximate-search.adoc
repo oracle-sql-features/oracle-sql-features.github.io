@@ -1,0 +1,67 @@
+= Vector Indexes and Approximate Search
+:database-version: 23.4
+:database-category: vector
+
+[[feature_summary]]
+
+Approximate nearest-neighbor queries can use a vector index. Oracle supports in-memory neighbor graphs and neighbor partitions, with a distance metric specified for the index.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE vector_index (id NUMBER, embedding VECTOR(2, FLOAT32));
+INSERT INTO vector_index VALUES (1, TO_VECTOR('[1,0]'));
+INSERT INTO vector_index VALUES (2, TO_VECTOR('[0,1]'));
+COMMIT;
+CREATE VECTOR INDEX vector_ivf ON vector_index(embedding)
+  ORGANIZATION NEIGHBOR PARTITIONS DISTANCE COSINE;
+SELECT id FROM vector_index
+ORDER BY VECTOR_DISTANCE(embedding, TO_VECTOR('[1,0]'), COSINE)
+FETCH APPROX FIRST 1 ROWS ONLY;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The query requests one approximate neighbor using the same metric as the vector index.
+SQL> CREATE TABLE vector_index (id NUMBER, embedding VECTOR(2, FLOAT32));
+
+Table VECTOR_INDEX created.
+
+SQL>     INSERT INTO vector_index VALUES (1, TO_VECTOR('[1,0]'));
+
+1 row inserted.
+
+SQL>     INSERT INTO vector_index VALUES (2, TO_VECTOR('[0,1]'));
+
+1 row inserted.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     CREATE VECTOR INDEX vector_ivf ON vector_index(embedding)
+  2        ORGANIZATION NEIGHBOR PARTITIONS DISTANCE COSINE;
+
+Vector INDEX created.
+
+SQL>     SELECT id FROM vector_index
+  2      ORDER BY VECTOR_DISTANCE(embedding, TO_VECTOR('[1,0]'), COSINE)
+  3      FETCH APPROX FIRST 1 ROWS ONLY;
+
+        ID
+----------
+         1
+
+1 row selected.
+----
+
+== Benefits
+
+Trade search latency and resource use against the target recall required by the application.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-vector-index.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

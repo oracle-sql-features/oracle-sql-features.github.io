@@ -1,0 +1,5 @@
+= JSON
+
+Oracle Database supports document storage, SQL/JSON operations, indexing, and JSON interfaces over relational data.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/overview-json-oracle-ai-database.html[Oracle documentation]

@@ -1,0 +1,95 @@
+= Streaming Window Table Functions
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+`TUMBLE` produces fixed nonoverlapping windows, `HOP` produces sliding windows, `CUMULATE` grows windows by a step, and `SESSIONS` groups events separated by less than a specified gap.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE window_events (event_time DATE);
+INSERT INTO window_events VALUES
+  (DATE '2026-01-01'), (DATE '2026-01-02'), (DATE '2026-01-10');
+
+SELECT TO_CHAR(window_start, 'YYYY-MM-DD') AS starts_on, COUNT(*) AS events
+FROM TUMBLE(window_events, COLUMNS(event_time), INTERVAL '7' DAY)
+GROUP BY window_start ORDER BY window_start;
+
+SELECT COUNT(*) AS hop_memberships
+FROM HOP(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
+
+SELECT COUNT(*) AS cumulative_memberships
+FROM CUMULATE(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
+
+SELECT COUNT(DISTINCT window_start) AS sessions
+FROM SESSIONS(window_events, COLUMNS(event_time), INTERVAL '2' DAY);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The four queries show fixed buckets, overlapping memberships, cumulative memberships, and gap-based
+-- sessions.
+SQL> CREATE TABLE window_events (event_time DATE);
+
+Table WINDOW_EVENTS created.
+
+SQL>     INSERT INTO window_events VALUES
+  2        (DATE '2026-01-01'), (DATE '2026-01-02'), (DATE '2026-01-10');
+
+3 rows inserted.
+
+SQL>
+SQL>     SELECT TO_CHAR(window_start, 'YYYY-MM-DD') AS starts_on, COUNT(*) AS events
+  2      FROM TUMBLE(window_events, COLUMNS(event_time), INTERVAL '7' DAY)
+  3      GROUP BY window_start ORDER BY window_start;
+
+STARTS_ON      EVENTS
+---------- ----------
+2026-01-01          2
+2026-01-08          1
+
+2 rows selected.
+
+SQL>
+SQL>     SELECT COUNT(*) AS hop_memberships
+  2      FROM HOP(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
+
+HOP_MEMBERSHIPS
+---------------
+              6
+
+1 row selected.
+
+SQL>
+SQL>     SELECT COUNT(*) AS cumulative_memberships
+  2      FROM CUMULATE(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
+
+CUMULATIVE_MEMBERSHIPS
+----------------------
+                     3
+
+1 row selected.
+
+SQL>
+SQL>     SELECT COUNT(DISTINCT window_start) AS sessions
+  2      FROM SESSIONS(window_events, COLUMNS(event_time), INTERVAL '2' DAY);
+
+  SESSIONS
+----------
+         2
+
+1 row selected.
+----
+
+== Benefits
+
+Aggregate time-ordered data using reusable SQL window definitions for buckets, trends, and sessions.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Streaming-Windowing-Table-Functions.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

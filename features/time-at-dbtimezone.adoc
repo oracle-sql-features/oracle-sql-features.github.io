@@ -1,0 +1,27 @@
+= Database Time Zone for System Time Functions
+:database-version: 23.5
+:database-category: sql
+
+[[feature_summary]]
+
+`TIME_AT_DBTIMEZONE` controls whether supported system time functions use the database time zone.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT SYSDATE, SYSTIMESTAMP, DBTIMEZONE FROM dual;
+
+-- Apply this setting in a disposable database during a planned restart.
+ALTER SYSTEM SET TIME_AT_DBTIMEZONE = DATABASE SCOPE = SPFILE;
+----
+
+NOTE: Demonstrating the change requires an authorized administrator and a restart of a disposable database.
+
+== Benefits
+
+Keep timestamps consistent with the pluggable database’s time zone when its host runs in a different zone.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/TIME_AT_DBTIMEZONE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

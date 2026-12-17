@@ -1,0 +1,5 @@
+= 23.26.1
+
+This update adds SQL assertions, partitioning by expression, and calendar functions.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]

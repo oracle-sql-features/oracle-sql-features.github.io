@@ -1,0 +1,50 @@
+= JSON_MERGEPATCH
+:database-version: 19.3
+:database-category: json
+
+[[feature_summary]]
+
+`JSON_MERGEPATCH` applies a JSON merge patch to a target document and returns the revised document. In a patch object, a member adds or replaces a value, a member set to JSON `null` removes that key, and a nested object is merged recursively. Members omitted from the patch keep their existing values.
+
+An array in the patch replaces the entire array at that key. The function can be used in a `SELECT` to preview a change or in an `UPDATE` to store the revised document.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT JSON_MERGEPATCH(
+         '{"status":"open","obsolete":1,"details":{"priority":"low","owner":"Ana"},"tags":["new","web"]}',
+         '{"status":"closed","obsolete":null,"details":{"priority":"high"},"tags":["done"]}'
+         RETURNING VARCHAR2(120) ERROR ON ERROR
+       ) AS patched
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The patch closes the ticket and removes obsolete. It updates details.priority,
+-- keeps details.owner, and replaces the whole tags array with ["done"].
+SQL> SELECT JSON_MERGEPATCH(
+  2           '{"status":"open","obsolete":1,"details":{"priority":"low","owner":"Ana"},"tags":["new","web"]}',
+  3           '{"status":"closed","obsolete":null,"details":{"priority":"high"},"tags":["done"]}'
+  4           RETURNING VARCHAR2(120) ERROR ON ERROR
+  5         ) AS patched
+  6  FROM dual;
+
+PATCHED
+------------------------------------------------------------------------------------------------------------------------
+{"status":"closed","details":{"priority":"high","owner":"Ana"},"tags":["done"]}
+
+1 row selected.
+
+----
+
+== Benefits
+
+Apply a set of changes to a document in one SQL expression while preserving fields the patch leaves out.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/JSON_MERGEPATCH.html[JSON_MERGEPATCH reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/application-development.html[Oracle New Features Guide]

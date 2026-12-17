@@ -1,0 +1,122 @@
+= Native JSON Data Type
+:database-version: 21.3
+:database-category: json
+
+[[feature_summary]]
+
+Oracle Database 21c introduced the SQL data type `JSON`. It lets a table store JSON documents alongside ordinary relational columns and gives Oracle a parsed representation to work with whenever SQL reads or updates the documents. The type and its constructor require the `COMPATIBLE` database parameter to be at least `20`.
+
+== How native JSON is stored
+
+A `JSON` column stores values in OSON, Oracle's binary format for JSON. Oracle can read fields and array elements from that representation without parsing the original text again. This is especially useful when the same documents are searched or updated frequently.
+
+With textual storage, a `VARCHAR2` or `CLOB` column holds characters, and a `BLOB` can hold the bytes of a JSON document. Native `JSON` stores the parsed values and structure. `JSON_SERIALIZE` generates text for display or interchange, and the result can have different whitespace or object member order from the original input.
+
+== What happens to the IS JSON constraint?
+
+For a column holding JSON text, `CHECK (payload IS JSON)` validates the syntax on insert or update. The column remains a `CLOB` in the following example. The check validates the document's syntax. Required fields and their types are separate rules, and a `NOT NULL` constraint is needed if every row must have a document.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE text_documents (
+  payload CLOB CONSTRAINT payload_is_json CHECK (payload IS JSON)
+);
+
+INSERT INTO text_documents VALUES ('{"id": 42}');
+INSERT INTO text_documents VALUES ('{"id": }');
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first insert stores well-formed JSON text. The check constraint rejects the second.
+SQL> CREATE TABLE text_documents (
+  2    payload CLOB CONSTRAINT payload_is_json CHECK (payload IS JSON)
+  3  );
+
+Table TEXT_DOCUMENTS created.
+
+SQL>
+SQL> INSERT INTO text_documents VALUES ('{"id": 42}');
+
+1 row inserted.
+
+SQL> INSERT INTO text_documents VALUES ('{"id": }');
+
+Error starting at line : 11
+In command -
+INSERT INTO text_documents VALUES ('{"id": }')
+Error report -
+ORA-02290: check constraint (DEMOUSER.PAYLOAD_IS_JSON) violated
+Help: https://docs.oracle.com/error-help/db/ora-02290/
+----
+
+A native `JSON` column already enforces well-formed JSON when Oracle converts incoming text to the native type. Use `IS JSON DISALLOW SCALARS` on a native column when the application should accept only objects and arrays at the top level. For textual input that must use strict syntax and unique keys, check it with `IS JSON (STRICT WITH UNIQUE KEYS)` before converting it.
+
+== The JSON constructor
+
+`JSON('{"id": 42}')` parses the SQL string literal and returns a value of SQL type `JSON`. The value is an object with a numeric `id` field. The constructor also accepts textual input from a bind variable or a `VARCHAR2`, `CLOB`, or `BLOB` expression. Oracle can perform this conversion implicitly on inserts and updates to a native `JSON` column. The explicit constructor makes the conversion visible in the SQL and is also usable in a query.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE native_json (payload JSON);
+
+INSERT INTO native_json VALUES (JSON('{"id": 42}'));
+INSERT INTO native_json VALUES (JSON('{"id": }'));
+
+SELECT JSON_SERIALIZE(payload RETURNING VARCHAR2(24)) AS document,
+       JSON_VALUE(payload, '$.id' RETURNING NUMBER) AS id
+FROM native_json;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The constructor parses the first object and rejects the second input.
+-- JSON_SERIALIZE displays the stored object as text. JSON_VALUE reads ID as a SQL number.
+SQL> CREATE TABLE native_json (payload JSON);
+
+Table NATIVE_JSON created.
+
+SQL>
+SQL> INSERT INTO native_json VALUES (JSON('{"id": 42}'));
+
+1 row inserted.
+
+SQL> INSERT INTO native_json VALUES (JSON('{"id": }'));
+
+Error starting at line : 9
+In command -
+INSERT INTO native_json VALUES (JSON('{"id": }'))
+Error at Command Line : 9 Column : 13
+Error report -
+SQL Error: ORA-40441: JSON syntax error
+JZN-00072: XDK-00072 XDK-00200
+Help: https://docs.oracle.com/error-help/db/ora-40441/
+SQL>
+SQL> SELECT JSON_SERIALIZE(payload RETURNING VARCHAR2(24)) AS document,
+  2         JSON_VALUE(payload, '$.id' RETURNING NUMBER) AS id
+  3  FROM native_json;
+
+DOCUMENT                         ID
+------------------------ ----------
+{"id":42}                        42
+
+1 row selected.
+
+----
+
+== Benefits
+
+Use native JSON for documents you regularly query with `JSON_VALUE`, `JSON_EXISTS`, or `JSON_TABLE`. The database can read these documents in binary form and return relational columns or text as needed, while the application can continue to exchange ordinary JSON text.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/adjsn/json-in-oracle-database.html[JSON in Oracle Database]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/adjsn/conditions-is-json-and-is-not-json.html[IS JSON and IS NOT JSON conditions]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/json-type-constructor.html[JSON type constructor]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

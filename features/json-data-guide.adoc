@@ -15,10 +15,7 @@ WITH documents (payload) AS (
   SELECT '{"product":"Pencil","stock":3}' FROM dual
 )
 SELECT
-  JSON_SERIALIZE(
-    JSON_DATAGUIDE(payload)
-    pretty
-  ) AS shape
+    JSON_DATAGUIDE(payload) AS shape
 FROM documents;
 ----
 
@@ -31,11 +28,8 @@ SQL> WITH documents (payload) AS (
   3    SELECT '{"product":"Pencil","stock":3}' FROM dual
   4  )
   5  SELECT
-  6    JSON_SERIALIZE(
-  7      JSON_DATAGUIDE(payload)
-  8      pretty
-  9    ) AS shape
- 10* FROM documents;
+  7      JSON_DATAGUIDE(payload) shape
+  8* FROM documents;
 
 SHAPE
 ______________________________

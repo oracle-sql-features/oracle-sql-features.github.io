@@ -1,0 +1,5 @@
+= 23.6
+
+This update adds sessionless transactions.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

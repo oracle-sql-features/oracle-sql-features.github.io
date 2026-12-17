@@ -1,0 +1,49 @@
+= QUALIFY Analytic Results
+:database-version: 23.26.0
+:database-category: sql
+
+[[feature_summary]]
+
+`QUALIFY` filters query rows using analytic results in the same query block.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH scores(team, points) AS (
+  SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual
+  UNION ALL SELECT 'B', 8 FROM dual
+)
+SELECT team, points FROM scores
+QUALIFY ROW_NUMBER() OVER (PARTITION BY team ORDER BY points DESC) = 1
+ORDER BY team;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The analytic ranks each team separately and QUALIFY keeps the highest score for each.
+SQL> WITH scores(team, points) AS (
+  2        SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual
+  3        UNION ALL SELECT 'B', 8 FROM dual
+  4      )
+  5      SELECT team, points FROM scores
+  6      QUALIFY ROW_NUMBER() OVER (PARTITION BY team ORDER BY points DESC) = 1
+  7      ORDER BY team;
+
+T     POINTS
+- ----------
+A          9
+B          8
+
+2 rows selected.
+----
+
+== Benefits
+
+Express ranking and per-group selection directly without wrapping the analytic query.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

@@ -1,0 +1,71 @@
+= Blockchain Tables
+:database-version: 21.3
+:database-category: security sql
+
+[[feature_summary]]
+
+Blockchain tables combine append-only retention rules with cryptographic chains across rows. The database supplies chain and hash metadata.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE BLOCKCHAIN TABLE blockchain (entry_id NUMBER, payload VARCHAR2(20))
+  NO DROP UNTIL 0 DAYS IDLE
+  NO DELETE UNTIL 16 DAYS AFTER INSERT
+  HASHING USING "SHA2_512" VERSION "v1";
+INSERT INTO blockchain VALUES (1, 'original');
+COMMIT;
+DELETE FROM blockchain WHERE entry_id = 1;
+SELECT entry_id, payload FROM blockchain;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Oracle accepts the append-only entry and returns it through an ordinary SELECT.
+-- DELETE fails with ORA-05715. The final SELECT shows that the committed row remains.
+SQL> CREATE BLOCKCHAIN TABLE blockchain (entry_id NUMBER, payload VARCHAR2(20))
+  2    NO DROP UNTIL 0 DAYS IDLE
+  3    NO DELETE UNTIL 16 DAYS AFTER INSERT
+  4    HASHING USING "SHA2_512" VERSION "v1";
+
+Blockchain TABLE created.
+
+SQL> INSERT INTO blockchain VALUES (1, 'original');
+
+1 row inserted.
+
+SQL> COMMIT;
+
+Commit complete.
+
+SQL> DELETE FROM blockchain WHERE entry_id = 1;
+
+Error starting at line : 15
+In command -
+DELETE FROM blockchain WHERE entry_id = 1
+Error at Command Line : 15 Column : 13
+Error report -
+SQL Error: ORA-05715: operation not allowed on the blockchain or immutable table
+Help: https://docs.oracle.com/error-help/db/ora-05715/
+SQL> SELECT entry_id, payload FROM blockchain;
+
+  ENTRY_ID PAYLOAD
+---------- --------------------
+         1 original
+
+1 row selected.
+----
+
+The example retains rows for at least 16 days. Once rows are outside the retention period, the schema owner can remove eligible rows using `DBMS_BLOCKCHAIN_TABLE.DELETE_EXPIRED_ROWS`.
+
+== Benefits
+
+Keep auditable records and support integrity verification for sequences of entries.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/CREATE-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/admin/managing-tables.html[Managing blockchain tables and row retention]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

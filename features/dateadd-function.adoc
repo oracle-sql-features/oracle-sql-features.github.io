@@ -1,0 +1,42 @@
+= DATEADD Function
+:database-version: 23.26.3
+:database-category: sql
+
+[[feature_summary]]
+
+`DATEADD` adds or subtracts a named unit of time from a datetime.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT TO_CHAR(DATEADD(DAY, -2, DATE '2026-02-01'), 'YYYY-MM-DD') AS earlier_day,
+       TO_CHAR(DATEADD(MINUTE, 90, TIMESTAMP '2026-02-01 08:00:00'),
+               'HH24:MI') AS later_time
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Subtracting two days crosses the month boundary. Adding 90 minutes moves 08:00 to 09:30.
+SQL> SELECT TO_CHAR(DATEADD(DAY, -2, DATE '2026-02-01'), 'YYYY-MM-DD') AS earlier_day,
+  2             TO_CHAR(DATEADD(MINUTE, 90, TIMESTAMP '2026-02-01 08:00:00'),
+  3                     'HH24:MI') AS later_time
+  4      FROM dual;
+
+EARLIER_DA LATER
+---------- -----
+2026-01-30 09:30
+
+1 row selected.
+----
+
+== Benefits
+
+Write offset calculations without assembling interval expressions for each supported unit.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/dateadd.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_3.html[Oracle New Features Guide]

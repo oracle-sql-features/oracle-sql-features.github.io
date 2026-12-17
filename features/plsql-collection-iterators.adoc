@@ -1,0 +1,110 @@
+= PL/SQL Collection Iterators
+:database-version: 21.3
+:database-category: plsql
+
+[[feature_summary]]
+
+Oracle Database 21c added three controls for traversing a collection in a PL/SQL `FOR` loop. Use `INDICES OF` when you need the keys, `VALUES OF` when you need the stored values, and `PAIRS OF` when you need both in the same loop.
+
+== Example: summarize a stock snapshot
+
+The associative array stores stock counts under product IDs `101`, `205`, and `410`. These IDs are the actual indexes, with gaps between them. Each loop visits the same three entries.
+
+* `INDICES OF` gives the product IDs directly, for example to check which products are represented in the snapshot.
+* `VALUES OF` gives the unit counts directly, so the loop can sum them without looking up each product ID. Each entry contributes its value, including the repeated count of `8`.
+* `PAIRS OF` gives the index and its value together. The first loop variable receives the product ID and the second receives its unit count, so the report can identify which product to reorder.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+DECLARE
+  TYPE stock_by_id IS TABLE OF PLS_INTEGER INDEX BY PLS_INTEGER;
+  stock stock_by_id := stock_by_id(101 => 8, 205 => 0, 410 => 8);
+  total_units PLS_INTEGER := 0;
+BEGIN
+  -- List the product IDs present in the inventory snapshot.
+  DBMS_OUTPUT.PUT_LINE('Product IDs (INDICES OF)');
+  FOR product_id IN INDICES OF stock LOOP
+    DBMS_OUTPUT.PUT_LINE(product_id);
+  END LOOP;
+
+  -- Sum the stock counts using the values directly.
+  DBMS_OUTPUT.PUT_LINE('Stock counts (VALUES OF)');
+  FOR units IN VALUES OF stock LOOP
+    DBMS_OUTPUT.PUT_LINE(units);
+    total_units := total_units + units;
+  END LOOP;
+  DBMS_OUTPUT.PUT_LINE('Total units: ' || total_units);
+
+  -- Print each product with its count and flag products to reorder.
+  DBMS_OUTPUT.PUT_LINE('Replenishment report (PAIRS OF)');
+  FOR product_id, units IN PAIRS OF stock LOOP
+    DBMS_OUTPUT.PUT_LINE(product_id || ': ' || units ||
+                         CASE WHEN units = 0 THEN ' (reorder)' END);
+  END LOOP;
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- INDICES OF visits only the three stored product IDs.
+-- VALUES OF includes both counts of 8. PAIRS OF identifies product 205 as out of stock.
+SQL> SET SERVEROUTPUT ON
+SQL> DECLARE
+  2    TYPE stock_by_id IS TABLE OF PLS_INTEGER INDEX BY PLS_INTEGER;
+  3    stock stock_by_id := stock_by_id(101 => 8, 205 => 0, 410 => 8);
+  4    total_units PLS_INTEGER := 0;
+  5  BEGIN
+  6    -- List the product IDs present in the inventory snapshot.
+  7    DBMS_OUTPUT.PUT_LINE('Product IDs (INDICES OF)');
+  8    FOR product_id IN INDICES OF stock LOOP
+  9      DBMS_OUTPUT.PUT_LINE(product_id);
+ 10    END LOOP;
+ 11
+ 12    -- Sum the stock counts using the values directly.
+ 13    DBMS_OUTPUT.PUT_LINE('Stock counts (VALUES OF)');
+ 14    FOR units IN VALUES OF stock LOOP
+ 15      DBMS_OUTPUT.PUT_LINE(units);
+ 16      total_units := total_units + units;
+ 17    END LOOP;
+ 18    DBMS_OUTPUT.PUT_LINE('Total units: ' || total_units);
+ 19
+ 20    -- Print each product with its count and flag products to reorder.
+ 21    DBMS_OUTPUT.PUT_LINE('Replenishment report (PAIRS OF)');
+ 22    FOR product_id, units IN PAIRS OF stock LOOP
+ 23      DBMS_OUTPUT.PUT_LINE(product_id || ': ' || units ||
+ 24                           CASE WHEN units = 0 THEN ' (reorder)' END);
+ 25    END LOOP;
+ 26  END;
+ 27  /
+Product IDs (INDICES OF)
+101
+205
+410
+Stock counts (VALUES OF)
+8
+0
+8
+Total units: 16
+Replenishment report (PAIRS OF)
+101: 8
+205: 0 (reorder)
+410: 8
+
+
+PL/SQL procedure successfully completed.
+
+----
+
+== Benefits
+
+Traverse sparse collections without manually calling `FIRST` and `NEXT`. Choose the iterator that supplies the data the loop needs.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/plsql-control-statements.html[Oracle documentation on PL/SQL control statements]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

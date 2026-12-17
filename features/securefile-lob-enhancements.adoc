@@ -1,0 +1,59 @@
+= SecureFiles LOB Storage and Query Enhancements
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+SecureFiles options can configure a larger in-row storage limit, rename a LOB segment, and mark a LOB column for value-based query semantics.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE lobs (id NUMBER, payload CLOB)
+LOB (payload) STORE AS SECUREFILE lob_old (ENABLE STORAGE IN ROW 8000);
+ALTER TABLE lobs RENAME LOB (payload) lob_old TO lob_new;
+ALTER TABLE lobs MODIFY LOB (payload) QUERY AS VALUE;
+SELECT column_name, segment_name FROM user_lobs
+WHERE table_name = 'LOBS';
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The catalog reports the new segment name for PAYLOAD.
+SQL> CREATE TABLE lobs (id NUMBER, payload CLOB)
+  2      LOB (payload) STORE AS SECUREFILE lob_old (ENABLE STORAGE IN ROW 8000);
+
+Table LOBS created.
+
+SQL>     ALTER TABLE lobs RENAME LOB (payload) lob_old TO lob_new;
+
+Table LOBS altered.
+
+SQL>     ALTER TABLE lobs MODIFY LOB (payload) QUERY AS VALUE;
+
+Table LOBS altered.
+
+SQL>     SELECT column_name, segment_name FROM user_lobs
+  2      WHERE table_name = 'LOBS';
+
+COLUMN_NAME
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEGMENT_NAME
+--------------------------------------------------------------------------------------------------------------------------------
+PAYLOAD
+LOB_NEW
+
+
+1 row selected.
+----
+
+== Benefits
+
+Control LOB layout and choose value-based retrieval for read-oriented data.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/ALTER-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

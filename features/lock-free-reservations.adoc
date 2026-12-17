@@ -1,0 +1,70 @@
+= Lock-Free Reservations
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+A `RESERVABLE` numeric column supports additive updates such as decrementing stock. The database tracks pending reservations and checks the resulting value against applicable constraints.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE stock (
+  id NUMBER PRIMARY KEY, quantity NUMBER RESERVABLE CHECK (quantity >= 0)
+);
+INSERT INTO stock VALUES (1, 100);
+UPDATE stock SET quantity = quantity - 20 WHERE id = 1;
+SELECT quantity AS before_commit FROM stock WHERE id = 1;
+COMMIT;
+SELECT quantity AS after_commit FROM stock WHERE id = 1;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The row still shows 100 before commit. Committing applies the reservation and leaves 80. Concurrent
+-- reservations require two sessions.
+SQL> CREATE TABLE stock (
+  2        id NUMBER PRIMARY KEY, quantity NUMBER RESERVABLE CHECK (quantity >= 0)
+  3      );
+
+Table STOCK created.
+
+SQL>     INSERT INTO stock VALUES (1, 100);
+
+1 row inserted.
+
+SQL>     UPDATE stock SET quantity = quantity - 20 WHERE id = 1;
+
+1 row updated.
+
+SQL>     SELECT quantity AS before_commit FROM stock WHERE id = 1;
+
+BEFORE_COMMIT
+-------------
+          100
+
+1 row selected.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     SELECT quantity AS after_commit FROM stock WHERE id = 1;
+
+AFTER_COMMIT
+------------
+          80
+
+1 row selected.
+----
+
+== Benefits
+
+Let independent transactions reserve quantities against the same row while protecting bounds such as nonnegative stock.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/using-lock-free-reservation.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

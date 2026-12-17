@@ -1,0 +1,165 @@
+= Polymorphic Table Functions
+:database-version: 18.3
+:database-category: sql plsql
+
+[[feature_summary]]
+
+A polymorphic table function (PTF) takes a table or named query as an argument and returns rows that can be queried in a `FROM` clause.
+Its output columns depend on the input columns and the arguments in each call.
+Oracle determines the output column names and data types when it parses the calling SQL, so the surrounding query can refer to those columns just as it would refer to columns in a view.
+
+== How a polymorphic table function works
+
+The SQL-facing function declares a `TABLE` argument and names a PL/SQL implementation package in its `USING` clause.
+The package defines a `DESCRIBE` function, which receives the input table's metadata as a `DBMS_TF.TABLE_T` record.
+When the caller supplies column identifiers with `COLUMNS(...)`, the package receives them as a `DBMS_TF.COLUMNS_T` collection.
+
+`DESCRIBE` can mark input columns to pass through unchanged, request columns for processing, and declare new output columns.
+This example uses row semantics, so input columns pass through by default.
+If a function needs to read row values or populate new columns, its package can also implement `FETCH_ROWS`, which works on batches of rows at execution time.
+
+== Example: omit columns from different inputs
+
+`omit_columns` removes the columns the caller lists and returns the remaining columns and rows unchanged.
+In `DESCRIBE`, setting `pass_through` to `FALSE` omits a column from the output.
+Returning `NULL` declares no new columns. The changes to the input descriptor still apply, and the database passes the remaining columns through without a `FETCH_ROWS` procedure.
+
+Create the package and function, then call the same function on two common table expressions with different columns.
+The orders query omits its internal note. The products query omits its supplier cost and code.
+Both calls use `SELECT *` so you can see which columns each invocation produces.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE PACKAGE column_projection AS
+  FUNCTION describe(source_rows IN OUT DBMS_TF.TABLE_T,
+                    omitted IN DBMS_TF.COLUMNS_T)
+    RETURN DBMS_TF.DESCRIBE_T;
+END column_projection;
+/
+
+CREATE PACKAGE BODY column_projection AS
+  FUNCTION describe(source_rows IN OUT DBMS_TF.TABLE_T,
+                    omitted IN DBMS_TF.COLUMNS_T)
+    RETURN DBMS_TF.DESCRIBE_T IS
+  BEGIN
+    FOR i IN 1 .. source_rows.column.COUNT LOOP
+      FOR j IN 1 .. omitted.COUNT LOOP
+        IF source_rows.column(i).description.name = omitted(j) THEN
+          source_rows.column(i).pass_through := FALSE;
+          EXIT;
+        END IF;
+      END LOOP;
+    END LOOP;
+    RETURN NULL;
+  END describe;
+END column_projection;
+/
+
+CREATE FUNCTION omit_columns(source_rows TABLE, omitted COLUMNS)
+  RETURN TABLE PIPELINED ROW POLYMORPHIC USING column_projection;
+/
+
+WITH orders (order_no, amount, internal_note) AS (
+  SELECT 101, 42, 'manual review' FROM dual UNION ALL
+  SELECT 102, 75, 'rush order' FROM dual
+)
+SELECT * FROM omit_columns(orders, COLUMNS(internal_note))
+ORDER BY order_no;
+
+WITH products (sku, product, supplier_cost, supplier_code) AS (
+  SELECT 'A10', 'Notebook', 3, 'S01' FROM dual UNION ALL
+  SELECT 'B20', 'Pen', 1, 'S02' FROM dual
+)
+SELECT * FROM omit_columns(products, COLUMNS(supplier_cost, supplier_code))
+ORDER BY sku;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first call returns ORDER_NO and AMOUNT. The second returns SKU and PRODUCT.
+-- Both calls keep the two input rows and their values in the remaining columns.
+SQL> CREATE PACKAGE column_projection AS
+  2    FUNCTION describe(source_rows IN OUT DBMS_TF.TABLE_T,
+  3                      omitted IN DBMS_TF.COLUMNS_T)
+  4      RETURN DBMS_TF.DESCRIBE_T;
+  5  END column_projection;
+  6  /
+
+Package COLUMN_PROJECTION compiled
+
+SQL>
+SQL> CREATE PACKAGE BODY column_projection AS
+  2    FUNCTION describe(source_rows IN OUT DBMS_TF.TABLE_T,
+  3                      omitted IN DBMS_TF.COLUMNS_T)
+  4      RETURN DBMS_TF.DESCRIBE_T IS
+  5    BEGIN
+  6      FOR i IN 1 .. source_rows.column.COUNT LOOP
+  7        FOR j IN 1 .. omitted.COUNT LOOP
+  8          IF source_rows.column(i).description.name = omitted(j) THEN
+  9            source_rows.column(i).pass_through := FALSE;
+ 10            EXIT;
+ 11          END IF;
+ 12        END LOOP;
+ 13      END LOOP;
+ 14      RETURN NULL;
+ 15    END describe;
+ 16  END column_projection;
+ 17  /
+
+Package Body COLUMN_PROJECTION compiled
+
+SQL>
+SQL> CREATE FUNCTION omit_columns(source_rows TABLE, omitted COLUMNS)
+  2    RETURN TABLE PIPELINED ROW POLYMORPHIC USING column_projection;
+  3  /
+
+Function OMIT_COLUMNS compiled
+
+SQL>
+SQL> WITH orders (order_no, amount, internal_note) AS (
+  2    SELECT 101, 42, 'manual review' FROM dual UNION ALL
+  3    SELECT 102, 75, 'rush order' FROM dual
+  4  )
+  5  SELECT * FROM omit_columns(orders, COLUMNS(internal_note))
+  6  ORDER BY order_no;
+
+  ORDER_NO     AMOUNT
+---------- ----------
+       101         42
+       102         75
+
+2 rows selected.
+
+SQL>
+SQL> WITH products (sku, product, supplier_cost, supplier_code) AS (
+  2    SELECT 'A10', 'Notebook', 3, 'S01' FROM dual UNION ALL
+  3    SELECT 'B20', 'Pen', 1, 'S02' FROM dual
+  4  )
+  5  SELECT * FROM omit_columns(products, COLUMNS(supplier_cost, supplier_code))
+  6  ORDER BY sku;
+
+SKU PRODUCT
+--- --------
+A10 Notebook
+B20 Pen
+
+2 rows selected.
+
+----
+
+== Benefits
+
+A PTF lets you implement a table operation once and use it across inputs with different schemas.
+For example, a set of reporting or export queries can use the same function to omit feed-specific fields while carrying through the other columns.
+Each caller names only the fields it wants to omit, so the function works with additional input columns without a change to its declaration.
+
+When a report or API needs a fixed set of fields, list the desired columns explicitly in the outer query to keep that output stable as the source gains columns.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/lnpls/plsql-optimization-and-tuning.html[Oracle PL/SQL Language Reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/arpls/DBMS_TF.html[DBMS_TF package reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

@@ -1,0 +1,31 @@
+= Automatic Partitions for Hybrid Tables
+:database-version: 23.4
+:database-category: partitioning
+
+[[feature_summary]]
+
+Hybrid partitioned tables can combine external storage with interval range or automatic list partitioning. New partitions created by the automatic strategy are internal.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE hybrid_interval (id NUMBER, event_date DATE)
+EXTERNAL PARTITION ATTRIBUTES (DEFAULT DIRECTORY archive_files)
+PARTITION BY RANGE (event_date) INTERVAL (INTERVAL '1' MONTH) (
+  PARTITION p_archive VALUES LESS THAN (DATE '2026-01-01')
+    EXTERNAL LOCATION ('archive.csv'),
+  PARTITION p_jan VALUES LESS THAN (DATE '2026-02-01')
+);
+----
+
+NOTE: The setup requires access to an Oracle directory and a server-side archive file.
+
+== Benefits
+
+Retain archived data in external storage while letting new arrivals create database-managed partitions.
+
+== Further information
+
+* Availability: Offerings that include or are licensed for Oracle Partitioning
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vldbg/partition-concepts.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

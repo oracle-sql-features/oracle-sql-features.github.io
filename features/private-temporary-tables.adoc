@@ -1,0 +1,67 @@
+= Private Temporary Tables
+:database-version: 18.3
+:database-category: sql
+
+[[feature_summary]]
+
+The definition and rows of a private temporary table are visible in the session that creates it. `ON COMMIT DROP DEFINITION` gives it transaction scope, and `ON COMMIT PRESERVE DEFINITION` gives it session scope.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE PRIVATE TEMPORARY TABLE ora$ptt_values (id NUMBER)
+  ON COMMIT DROP DEFINITION;
+INSERT INTO ora$ptt_values VALUES (7);
+SELECT id FROM ora$ptt_values;
+COMMIT;
+SELECT COUNT(*) AS remaining
+FROM user_private_temp_tables
+WHERE table_name = 'ORA$PTT_VALUES';
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first SELECT reads the inserted row. The count after COMMIT shows that the transaction-scoped
+-- definition has gone.
+SQL> CREATE PRIVATE TEMPORARY TABLE ora$ptt_values (id NUMBER)
+  2        ON COMMIT DROP DEFINITION;
+
+Private TEMPORARY created.
+
+SQL>     INSERT INTO ora$ptt_values VALUES (7);
+
+1 row inserted.
+
+SQL>     SELECT id FROM ora$ptt_values;
+
+        ID
+----------
+         7
+
+1 row selected.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     SELECT COUNT(*) AS remaining
+  2      FROM user_private_temp_tables
+  3      WHERE table_name = 'ORA$PTT_VALUES';
+
+ REMAINING
+----------
+         0
+
+1 row selected.
+----
+
+== Benefits
+
+Use a private working table without coordinating names or object definitions with other sessions.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/CREATE-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

@@ -1,0 +1,5 @@
+= 23.26.2
+
+This update includes JOIN TO ONE, nested WITH clauses, and lock wait controls for DML.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide]

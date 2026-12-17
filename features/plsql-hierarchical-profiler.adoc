@@ -1,0 +1,114 @@
+= PL/SQL Hierarchical Profiler Reports
+:database-version: 18.3
+:database-category: plsql performance
+
+[[feature_summary]]
+
+`DBMS_HPROF` records calls and elapsed time, then analyzes the trace into a file, tables or an HTML report. This example stores the raw trace in a directory object. Alternatively you can create the output in a CLOB and use the `profiler.sql` script, attached to My Oracle Support Note _Script to produce HTML report with top consumers out of PL/SQL Profiler DBMS_PROFILER data_, KB396083.
+
+Run `DBMS_HPROF.CREATE_TABLES` once per schema. If the profiler tables already exist, skip the first PL/SQL block.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+
+BEGIN
+  DBMS_HPROF.CREATE_TABLES;
+END;
+/
+
+VAR report clob
+VAR trace_id number
+
+DECLARE
+  trace_id NUMBER;
+  PROCEDURE work IS
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Profiled call');
+  END;
+BEGIN
+  :trace_id := DBMS_HPROF.START_PROFILING(sqlmonitor => FALSE);
+  
+  work;
+  
+  DBMS_HPROF.STOP_PROFILING;
+  DBMS_HPROF.ANALYZE(trace_id => :trace_id, report_clob => :report);
+  DBMS_OUTPUT.PUT_LINE('Trace ID: ' || :trace_id);
+  DBMS_OUTPUT.PUT_LINE('HTML report length: ' || DBMS_LOB.GETLENGTH(:report) || ' characters');
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first block creates the profiler tables. Skip if they exist
+SQL> SET SERVEROUTPUT ON
+SQL>
+SQL> BEGIN
+  2    DBMS_HPROF.CREATE_TABLES;
+  3  END;
+  4  /
+
+PL/SQL procedure successfully completed.
+
+-- define bind variables for later use
+SQL> VAR report clob
+SQL> VAR trace_id number
+
+-- now run some workload and profile it. The report bind variable
+-- contains the report, the trace_id bind contains the unique run ID
+SQL> DECLARE
+  2    trace_id NUMBER;
+  3    PROCEDURE work IS
+  4    BEGIN
+  5      DBMS_OUTPUT.PUT_LINE('Profiled call');
+  6    END;
+  7  BEGIN
+  8    :trace_id := DBMS_HPROF.START_PROFILING(sqlmonitor => FALSE);
+  9
+ 10    work;
+ 11
+ 12    DBMS_HPROF.STOP_PROFILING;
+ 13    DBMS_HPROF.ANALYZE(trace_id => :trace_id, report_clob => :report);
+ 14    DBMS_OUTPUT.PUT_LINE('Trace ID: ' || :trace_id);
+ 15    DBMS_OUTPUT.PUT_LINE('HTML report length: ' || DBMS_LOB.GETLENGTH(:report) || ' characters');
+ 16* END;
+Profiled call
+Trace ID: 1
+HTML report length: 51827 characters
+
+PL/SQL procedure successfully completed.
+----
+
+== Display the HTML report
+
+Once profiled you can view the HTML report by spooling the `:report` bind variable into a file and open it in a web browser. Alternatively use the `profiler.sql` script from My Oracle Support Note _Script to produce HTML report with top consumers out of PL/SQL Profiler DBMS_PROFILER data_, KB396083
+
+[source,sql]
+[subs="verbatim"]
+----
+exec DBMS_HPROF.ANALYZE(trace_id => :trace_id, report_clob => :report); 
+
+SET LONG 1000000
+SET LINESIZE 32767
+SET PAGESIZE 0
+SET TRIMSPOOL ON
+SET FEEDBACK OFF
+SPOOL /tmp/hprof-report.html
+
+print :report
+
+SPOOL OFF
+----
+
+== Benefits
+
+Identify expensive call paths and distinguish time spent inside a routine from time spent in the routines it calls.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/arpls/DBMS_HPROF.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

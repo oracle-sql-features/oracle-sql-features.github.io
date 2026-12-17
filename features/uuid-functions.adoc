@@ -1,0 +1,42 @@
+= UUID Generation and Validation
+:database-version: 23.9
+:database-category: sql
+
+[[feature_summary]]
+
+`UUID` generates identifiers. `RAW_TO_UUID` formats the raw bytes in canonical text form, and `IS_UUID` checks whether input has valid UUID syntax.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT RAW_TO_UUID(UUID(4)) AS generated_v4,
+       IS_UUID('e24e8de0-d663-428f-baaa-1be5f019cd25') AS valid_uuid,
+       IS_UUID('not-a-uuid') AS invalid_uuid
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The generated identifier varies each run. The two test inputs return TRUE and FALSE.
+SQL> SELECT RAW_TO_UUID(UUID(4)) AS generated_v4,
+  2             IS_UUID('e24e8de0-d663-428f-baaa-1be5f019cd25') AS valid_uuid,
+  3             IS_UUID('not-a-uuid') AS invalid_uuid
+  4      FROM dual;
+
+GENERATED_V4                         VALID INVAL
+------------------------------------ ----- -----
+d0eb5939-188f-4e56-8889-57b86d419e9f true  false
+
+1 row selected.
+----
+
+== Benefits
+
+Generate and validate identifiers in SQL without application-side parsing.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/uuid.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

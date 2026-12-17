@@ -1,0 +1,51 @@
+= LISTAGG DISTINCT
+:database-version: 19.3
+:database-category: sql
+
+[[feature_summary]]
+
+`LISTAGG(DISTINCT ...)` removes duplicate input values before concatenation. `WITHIN GROUP` determines the order.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH labels(label) AS (
+  SELECT 'SQL' FROM dual UNION ALL
+  SELECT 'SQL' FROM dual UNION ALL
+  SELECT 'JSON' FROM dual
+)
+SELECT LISTAGG(label, ', ') WITHIN GROUP (ORDER BY label) AS all_labels,
+       LISTAGG(DISTINCT label, ', ') WITHIN GROUP (ORDER BY label) AS distinct_labels
+FROM labels;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The ordinary aggregate repeats SQL, while the DISTINCT aggregate includes each label once.
+SQL> WITH labels(label) AS (
+  2    SELECT 'SQL' FROM dual UNION ALL
+  3    SELECT 'SQL' FROM dual UNION ALL
+  4    SELECT 'JSON' FROM dual
+  5  )
+  6  SELECT LISTAGG(label, ', ') WITHIN GROUP (ORDER BY label) AS all_labels,
+  7         LISTAGG(DISTINCT label, ', ') WITHIN GROUP (ORDER BY label) AS distinct_labels
+  8  FROM labels;
+
+ALL_LABELS       DISTINCT_LABELS
+---------------- ----------------
+JSON, SQL, SQL   JSON, SQL
+
+1 row selected.
+
+----
+
+== Benefits
+
+Return a unique list in a report without a separate deduplication subquery.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/LISTAGG.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/index.html[Oracle New Features Guide]

@@ -1,0 +1,74 @@
+= JOIN TO ONE
+:database-version: 23.26.2
+:database-category: sql
+
+[[feature_summary]]
+
+`JOIN TO ONE` keeps each row of the first source from matching multiple rows in a joined source. It can infer joins from foreign keys where the relationship is unambiguous.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE dept (id NUMBER PRIMARY KEY, label VARCHAR2(20));
+CREATE TABLE staff (id NUMBER PRIMARY KEY, dept_id NUMBER REFERENCES dept(id));
+INSERT INTO dept VALUES (1, 'Sales');
+INSERT INTO staff VALUES (10, 1), (20, 1);
+SELECT s.id, d.label FROM staff s
+JOIN TO ONE (dept d ON d.id = s.dept_id) ORDER BY s.id;
+SELECT d.id, s.id AS employee_id FROM dept d
+JOIN TO ONE (staff s ON s.dept_id = d.id);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Each employee can match one department. The reverse query raises an error when one department
+-- matches two employees.
+SQL> CREATE TABLE dept (id NUMBER PRIMARY KEY, label VARCHAR2(20));
+
+Table DEPT created.
+
+SQL>     CREATE TABLE staff (id NUMBER PRIMARY KEY, dept_id NUMBER REFERENCES dept(id));
+
+Table STAFF created.
+
+SQL>     INSERT INTO dept VALUES (1, 'Sales');
+
+1 row inserted.
+
+SQL>     INSERT INTO staff VALUES (10, 1), (20, 1);
+
+2 rows inserted.
+
+SQL>     SELECT s.id, d.label FROM staff s
+  2      JOIN TO ONE (dept d ON d.id = s.dept_id) ORDER BY s.id;
+
+        ID LABEL
+---------- --------------------
+        10 Sales
+        20 Sales
+
+2 rows selected.
+
+SQL>     SELECT d.id, s.id AS employee_id FROM dept d
+  2      JOIN TO ONE (staff s ON s.dept_id = d.id);
+
+Error starting at line : 14
+In command -
+    SELECT d.id, s.id AS employee_id FROM dept d
+    JOIN TO ONE (staff s ON s.dept_id = d.id)
+Error at Command Line : 15 Column : 18
+Error report -
+SQL Error: ORA-18640: JOIN TO ONE reached multiple rows joining to "S", resulting in a non-unique join
+Help: https://docs.oracle.com/error-help/db/ora-18640/
+----
+
+== Benefits
+
+Catch joins that would silently multiply rows and distort counts or aggregates.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide]

@@ -1,0 +1,42 @@
+= Mixed SELECT * and Expressions
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+A select list can combine an unqualified `*` with other expressions and columns.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH regions(id, name) AS (
+  SELECT 1, 'Europe' FROM dual
+)
+SELECT UPPER(name) AS upper_name, * FROM regions;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The query returns the computed uppercase label followed by both columns from the source.
+SQL> WITH regions(id, name) AS (
+  2        SELECT 1, 'Europe' FROM dual
+  3      )
+  4      SELECT UPPER(name) AS upper_name, * FROM regions;
+
+UPPER_         ID NAME
+------ ---------- ------
+EUROPE          1 Europe
+
+1 row selected.
+----
+
+== Benefits
+
+Add a computed value while preserving the original row columns without listing them individually.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

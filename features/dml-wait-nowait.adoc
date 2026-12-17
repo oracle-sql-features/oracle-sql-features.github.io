@@ -1,0 +1,52 @@
+= WAIT and NOWAIT on DML
+:database-version: 23.26.2
+:database-category: sql
+
+[[feature_summary]]
+
+DML can specify `WAIT` to bound lock waiting or `NOWAIT` to fail immediately if it cannot acquire the required lock.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE dml_wait (id NUMBER PRIMARY KEY, status VARCHAR2(20));
+INSERT INTO dml_wait VALUES (1, 'new');
+UPDATE dml_wait SET status = 'ready' WHERE id = 1 NOWAIT;
+SELECT status FROM dml_wait WHERE id = 1;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The NOWAIT update succeeds when there is no competing lock. A second session holding the row lock is
+-- needed to demonstrate the immediate error.
+SQL> CREATE TABLE dml_wait (id NUMBER PRIMARY KEY, status VARCHAR2(20));
+
+Table DML_WAIT created.
+
+SQL>     INSERT INTO dml_wait VALUES (1, 'new');
+
+1 row inserted.
+
+SQL>     UPDATE dml_wait SET status = 'ready' WHERE id = 1 NOWAIT;
+
+1 row updated.
+
+SQL>     SELECT status FROM dml_wait WHERE id = 1;
+
+STATUS
+--------------------
+ready
+
+1 row selected.
+----
+
+== Benefits
+
+Choose lock behavior per operation so an application can retry or return control promptly when the row is busy.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/UPDATE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide]

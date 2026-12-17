@@ -1,0 +1,53 @@
+= Partition by Expression
+:database-version: 23.26.1
+:database-category: partitioning
+
+[[feature_summary]]
+
+A partition key can be a SQL expression. Oracle implements the expression as a hidden virtual column.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE expression_part (country VARCHAR2(2), amount NUMBER)
+PARTITION BY LIST (UPPER(country)) (
+  PARTITION p_us VALUES ('US'), PARTITION p_other VALUES (DEFAULT)
+);
+INSERT INTO expression_part VALUES ('us', 100);
+SELECT country, amount FROM expression_part PARTITION (p_us);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The lower-case stored value routes to the US partition because the partition key is UPPER(country).
+SQL> CREATE TABLE expression_part (country VARCHAR2(2), amount NUMBER)
+  2      PARTITION BY LIST (UPPER(country)) (
+  3        PARTITION p_us VALUES ('US'), PARTITION p_other VALUES (DEFAULT)
+  4      );
+
+Table EXPRESSION_PART created.
+
+SQL>     INSERT INTO expression_part VALUES ('us', 100);
+
+1 row inserted.
+
+SQL>     SELECT country, amount FROM expression_part PARTITION (p_us);
+
+CO     AMOUNT
+-- ----------
+us        100
+
+1 row selected.
+----
+
+== Benefits
+
+Express rules such as case-normalized routing directly in the partition definition.
+
+== Further information
+
+* Availability: Offerings that include or are licensed for Oracle Partitioning
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vldbg/partition-concepts.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]

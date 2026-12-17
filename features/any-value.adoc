@@ -1,0 +1,49 @@
+= ANY_VALUE Aggregate
+:database-version: 19.3
+:database-category: sql
+
+[[feature_summary]]
+
+`ANY_VALUE` returns a value from a group and ignores null values when non-null inputs exist. The selected value is nondeterministic when the group contains different values.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH sales(region, label, amount) AS (
+  SELECT 1, 'North', 10 FROM dual UNION ALL
+  SELECT 1, 'North', 25 FROM dual
+)
+SELECT region, ANY_VALUE(label) AS region_name, SUM(amount) AS total_sales
+FROM sales
+GROUP BY region;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Both rows have the same label, so the single group displays North and a total of 35.
+SQL> WITH sales(region, label, amount) AS (
+  2    SELECT 1, 'North', 10 FROM dual UNION ALL
+  3    SELECT 1, 'North', 25 FROM dual
+  4  )
+  5  SELECT region, ANY_VALUE(label) AS region_name, SUM(amount) AS total_sales
+  6  FROM sales
+  7  GROUP BY region;
+
+    REGION REGION_NAME TOTAL_SALES
+---------- ----------- -----------
+         1 North                35
+
+1 row selected.
+
+----
+
+== Benefits
+
+Carry a label alongside an aggregate when the grouping key determines that label, without using an ordered aggregate to pick it.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/any_value.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/index.html[Oracle New Features Guide]

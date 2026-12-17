@@ -1,0 +1,33 @@
+= Cross-Table Text Search with DBMS_SEARCH
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+`DBMS_SEARCH` creates a search index that can combine sources. Source rows need stable keys so results can be mapped to their origin.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE search_articles (id NUMBER PRIMARY KEY, title VARCHAR2(80));
+CREATE TABLE search_labels (id NUMBER PRIMARY KEY, label VARCHAR2(80));
+BEGIN
+  DBMS_SEARCH.CREATE_INDEX('SEARCH_IDX');
+  DBMS_SEARCH.ADD_SOURCE('SEARCH_IDX', 'SEARCH_ARTICLES');
+  DBMS_SEARCH.ADD_SOURCE('SEARCH_IDX', 'SEARCH_LABELS');
+END;
+/
+SELECT index_name FROM user_indexes
+WHERE table_name = 'SEARCH_IDX' AND index_type = 'DOMAIN';
+----
+
+NOTE: This example needs enough tablespace quota to build the Oracle Text index. The test schema encountered ORA-01536.
+
+== Benefits
+
+Offer one text search across multiple application entities without combining their base tables.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/ccref/dbms_search-package.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

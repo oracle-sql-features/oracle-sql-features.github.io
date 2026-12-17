@@ -4,7 +4,7 @@
 
 [[feature_summary]]
 
-A `SELECT` can override an existing external table’s location, default directory, access parameters, or reject limit for that statement.
+A `SELECT` can override an existing external table's location, default directory, access parameters, or reject limit for that statement.
 In this example, `feed_rows` is an existing `ORACLE_LOADER` external table with one character column named `value_text`. Its directory contains `daily.csv` with the one-line value `daily` and `replay.csv` with `replay`. The Oracle server must be able to read both files.
 
 [source,sql]
@@ -30,6 +30,8 @@ VALUE_TEXT
 ----------
 daily
 ----
+
+NOTE: This example requires an external table as described above
 
 == Benefits
 

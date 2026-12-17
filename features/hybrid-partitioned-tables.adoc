@@ -1,0 +1,35 @@
+= Hybrid Partitioned Tables
+:database-version: 19.3
+:database-category: partitioning
+
+[[feature_summary]]
+
+A hybrid partitioned table exposes internal and external partitions through one table. Internal partitions support writes, and external partitions are read-only.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE hybrid_sales (id NUMBER, sale_date DATE)
+EXTERNAL PARTITION ATTRIBUTES (
+  TYPE ORACLE_LOADER
+  DEFAULT DIRECTORY sales_files
+  ACCESS PARAMETERS (RECORDS DELIMITED BY NEWLINE FIELDS TERMINATED BY ',')
+)
+PARTITION BY RANGE (sale_date) (
+  PARTITION p_archive VALUES LESS THAN (DATE '2026-01-01')
+    EXTERNAL LOCATION ('archive.csv'),
+  PARTITION p_active VALUES LESS THAN (MAXVALUE)
+);
+----
+
+NOTE: The external partition requires access to the Oracle directory `SALES_FILES` and the server-side `archive.csv` fixture. The 19c test account could not see `SALES_FILES`, so the example was left unexecuted.
+
+== Benefits
+
+Keep frequently updated data in the database and query archived files through the same SQL interface.
+
+== Further information
+
+* Availability: Offerings that include or are licensed for Oracle Partitioning
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/partition-concepts.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/index.html[Oracle New Features Guide]

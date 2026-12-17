@@ -1,0 +1,48 @@
+= PL/SQL Iterator Controls
+:database-version: 21.3
+:database-category: plsql
+
+[[feature_summary]]
+
+PL/SQL `FOR` loops can specify a step, a filter, a sequence of values, and other iterator controls. `BY` changes the step and `WHEN` controls which iterations run the body.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+BEGIN
+  FOR i IN 2..8 BY 2 WHEN i <> 4 LOOP
+    DBMS_OUTPUT.PUT_LINE(i);
+  END LOOP;
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The step visits even numbers and WHEN skips 4, so the block prints 2, 6, and 8.
+SQL> SET SERVEROUTPUT ON
+SQL> BEGIN
+  2    FOR i IN 2..8 BY 2 WHEN i <> 4 LOOP
+  3      DBMS_OUTPUT.PUT_LINE(i);
+  4    END LOOP;
+  5  END;
+  6  /
+2
+6
+8
+
+
+PL/SQL procedure successfully completed.
+----
+
+== Benefits
+
+Express iteration rules in the loop header and reduce bookkeeping inside the body.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/plsql-control-statements.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

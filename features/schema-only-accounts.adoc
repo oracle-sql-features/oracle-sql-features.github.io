@@ -1,0 +1,61 @@
+= Schema-Only Accounts
+:database-version: 18.3
+:database-category: security
+
+[[feature_summary]]
+
+`CREATE USER ... NO AUTHENTICATION` creates an account that can own schema objects without a direct login credential. A separately authorized proxy user can connect to it.
+
+== Separate ownership from access
+
+A schema-only account can own tables, views, and PL/SQL packages. For example, `INVENTORY_OWNER` can own the inventory tables while a separate runtime account connects as itself and receives `SELECT` on specific views or `EXECUTE` on an application package. Those grants work even though the owner has no password. An application that only needs those grants can use them directly through its own account.
+
+A deployment account may need to run migrations as the owner. Proxy authentication lets an administrator authorize that connection explicitly. The deployer authenticates with its own credentials, and Oracle opens the session as the schema owner while retaining the proxy identity. Treat that grant as owner-level access to the schema's objects and give it only to accounts that need to deploy or maintain them.
+
+== Create the owner and authorize a deployment account
+
+Run the setup in the target database or pluggable database as an administrator with permission to create users, grant `CREATE SESSION`, and configure proxy access. The SQLcl script prompts for the deployer's password and suppresses echo and substitution output while creating the account.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET ECHO OFF
+SET VERIFY OFF
+ACCEPT deployer_password CHAR PROMPT 'Deployment account password: ' HIDE
+
+CREATE USER inventory_owner NO AUTHENTICATION;
+CREATE USER inventory_deployer IDENTIFIED BY "&deployer_password";
+UNDEFINE deployer_password
+
+GRANT CREATE SESSION TO inventory_owner, inventory_deployer;
+ALTER USER inventory_owner GRANT CONNECT THROUGH inventory_deployer;
+----
+
+Grant the owner the object-creation privileges its migrations require. For example, creating tables requires `CREATE TABLE` and a quota on the tablespace where their segments will be stored.
+
+== Connect through the deployment account
+
+In SQLcl, replace `inventorypdb` with the connection identifier for the database where you created the accounts. At the password prompt, enter the deployment account's password.
+
+[source,sql]
+[subs="verbatim"]
+----
+CONNECT inventory_deployer[inventory_owner]@inventorypdb
+
+SELECT SYS_CONTEXT('USERENV', 'SESSION_USER') AS session_user,
+       SYS_CONTEXT('USERENV', 'PROXY_USER') AS proxy_user
+FROM dual;
+----
+
+The query should show `INVENTORY_OWNER` as the session user and `INVENTORY_DEPLOYER` as the proxy user. To withdraw permission for future proxy connections, an administrator can run `ALTER USER inventory_owner REVOKE CONNECT THROUGH inventory_deployer`.
+
+== Benefits
+
+The owner and its object grants can stay in place as deployment credentials rotate or application accounts change. Runtime accounts can receive only the privileges they need, while deployment accounts can be authorized separately to work in the owning schema.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/dbseg/configuring-authentication.html[Oracle Database Security Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/CREATE-USER.html[CREATE USER reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/ALTER-USER.html[ALTER USER reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

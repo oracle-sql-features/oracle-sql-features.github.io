@@ -2,8 +2,32 @@
 
 Welcome to the Oracle SQL Features page.
 
-Here you can learn more about the powerful capabilities of Oracle Database, its SQL and PL/SQL engines and much more.
+Here you can learn more about the powerful capabilities of Oracle Database, its SQL and PL/SQL engines and much more. Beginning with Oracle AI Database 26ai the database has been enhanced with Multilingual Engine (MLE), allowing developers to create and run JavaScript code inside the database. Oracle 23.26.4 introduced WebAssembly and added it to the of available languages.
+
+== How to use this guide
+
+The left hand side of this guide contains a hierarchy of **categories** ranging from graph over SQL and PL/SQL to Vector Search to pick from. Each node expands and shows the release where a new feature was introduced. Select _ALL_ to show them all regardless of their release.
+
+If you don't want to navigate by category feel free to use the Versions tree to list features by version. You can drill down further by category, or list _ALL_ features.
+
+== Oracle Database's converged architecture
 
 Oracle Database is the #1 multi-model database management system on the market. It is commonly used for traditional
 and augmented transaction processing, data warehousing, data science exploration and deep learning, streams and event processing,
 operational intelligence and many more.
+
+Oracle Database supports several data models and workloads in a single database engine.
+Applications can work with each model using the operations that suit it and combine those operations in SQL.
+Data that belongs to the same business operation can share a transaction and use the database's access controls, even when it takes different forms.
+
+* *Relational data* uses tables, keys, and constraints to keep business records consistent. SQL joins and aggregates those records for transactions, reporting, and analytics.
+* *JSON documents* hold nested objects and arrays. SQL can query and update documents, and JSON-relational duality views can present data from relational tables as updatable JSON documents.
+* *XML documents* can be stored in `XMLType` and queried with SQL/XML and XQuery, for example to extract order details from an XML message.
+* *Spatial data* represents locations and shapes such as store coordinates and delivery areas. Spatial queries can find nearby stores or check whether an address lies within a delivery area.
+* *Property graphs* model entities and their relationships. Graph queries can follow connections across accounts, devices, or transactions to find patterns such as shared devices or chains of transfers.
+* *Full-text search* finds words and phrases in documents and can rank the matches by relevance.
+* *Vector search* compares embeddings by similarity, so it can find products or documents related to a query even when they use different words.
+
+For example, a product search can use vector similarity to find relevant items, join them to inventory tables to check stock, filter their JSON attributes, and use a spatial predicate to show only items available nearby.
+
+See link:https://docs.oracle.com/en/database/oracle/oracle-database/26/cncpt/introduction-to-oracle-database.html[Oracle Database Concepts] for more on the converged architecture.

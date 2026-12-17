@@ -1,0 +1,108 @@
+= Sessionless Transactions
+:database-version: 23.6
+:database-category: sql
+
+[[feature_summary]]
+
+A sessionless transaction can be suspended and resumed using its transaction identifier. An application can resume it on a different physical connection.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE sessionless (id NUMBER);
+SET SERVEROUTPUT ON
+BEGIN
+  DBMS_OUTPUT.PUT_LINE(DBMS_TRANSACTION.START_TRANSACTION(
+    UTL_RAW.CAST_TO_RAW('sessionless_example'),
+    DBMS_TRANSACTION.TRANSACTION_TYPE_SESSIONLESS, 20,
+    DBMS_TRANSACTION.TRANSACTION_NEW));
+END;
+/
+INSERT INTO sessionless VALUES (1);
+EXEC DBMS_TRANSACTION.SUSPEND_TRANSACTION
+SELECT COUNT(*) AS outside_transaction FROM sessionless;
+BEGIN
+  DBMS_OUTPUT.PUT_LINE(DBMS_TRANSACTION.START_TRANSACTION(
+    UTL_RAW.CAST_TO_RAW('sessionless_example'),
+    DBMS_TRANSACTION.TRANSACTION_TYPE_SESSIONLESS, 20,
+    DBMS_TRANSACTION.TRANSACTION_RESUME));
+END;
+/
+SELECT COUNT(*) AS inside_transaction FROM sessionless;
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The row is invisible while the transaction is suspended and becomes visible again when the same
+-- transaction is resumed.
+SQL> CREATE TABLE sessionless (id NUMBER);
+
+Table SESSIONLESS created.
+
+SQL> SET SERVEROUTPUT ON
+SQL>     BEGIN
+  2        DBMS_OUTPUT.PUT_LINE(DBMS_TRANSACTION.START_TRANSACTION(
+  3          UTL_RAW.CAST_TO_RAW('sessionless_example'),
+  4          DBMS_TRANSACTION.TRANSACTION_TYPE_SESSIONLESS, 20,
+  5          DBMS_TRANSACTION.TRANSACTION_NEW));
+  6      END;
+  7  /
+6465636B5F73657373696F6E6C6573735F6578616D706C65
+
+
+PL/SQL procedure successfully completed.
+
+SQL>     INSERT INTO sessionless VALUES (1);
+
+1 row inserted.
+
+SQL>     EXEC DBMS_TRANSACTION.SUSPEND_TRANSACTION
+
+PL/SQL procedure successfully completed.
+
+SQL>     SELECT COUNT(*) AS outside_transaction FROM sessionless;
+
+OUTSIDE_TRANSACTION
+-------------------
+                  0
+
+1 row selected.
+
+SQL>     BEGIN
+  2        DBMS_OUTPUT.PUT_LINE(DBMS_TRANSACTION.START_TRANSACTION(
+  3          UTL_RAW.CAST_TO_RAW('sessionless_example'),
+  4          DBMS_TRANSACTION.TRANSACTION_TYPE_SESSIONLESS, 20,
+  5          DBMS_TRANSACTION.TRANSACTION_RESUME));
+  6      END;
+  7  /
+6465636B5F73657373696F6E6C6573735F6578616D706C65
+
+
+PL/SQL procedure successfully completed.
+
+SQL>     SELECT COUNT(*) AS inside_transaction FROM sessionless;
+
+INSIDE_TRANSACTION
+------------------
+                 1
+
+1 row selected.
+
+SQL>     ROLLBACK;
+
+Rollback complete.
+----
+
+This transcript uses one database session to demonstrate suspend and resume. To test switching connections, run the resume section in a second session.
+
+== Benefits
+
+Release a pooled connection while an application waits for its next transaction step.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_TRANSACTION.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

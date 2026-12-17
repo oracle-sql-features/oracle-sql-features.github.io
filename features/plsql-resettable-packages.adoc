@@ -1,0 +1,67 @@
+= PL/SQL RESETTABLE Packages
+:database-version: 23.26.0
+:database-category: plsql
+
+[[feature_summary]]
+
+`RESETTABLE` declares that package state can be initialized again after invalidation. Use it when callers can safely proceed after the package loses its prior state.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE PACKAGE resettable AS
+  FUNCTION current_value RETURN NUMBER;
+END;
+/
+CREATE PACKAGE BODY resettable RESETTABLE AS
+  g_value NUMBER := 42;
+  FUNCTION current_value RETURN NUMBER IS
+  BEGIN
+    RETURN g_value;
+  END;
+END;
+/
+SELECT resettable.current_value() AS package_value FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The package compiles with RESETTABLE and its initial state is readable. Invalidating another
+-- session’s package instance requires a second session.
+SQL> CREATE PACKAGE resettable AS
+  2        FUNCTION current_value RETURN NUMBER;
+  3      END;
+  4  /
+
+Package RESETTABLE compiled
+
+SQL>     CREATE PACKAGE BODY resettable RESETTABLE AS
+  2        g_value NUMBER := 42;
+  3        FUNCTION current_value RETURN NUMBER IS
+  4        BEGIN
+  5          RETURN g_value;
+  6        END;
+  7      END;
+  8  /
+
+Package Body RESETTABLE compiled
+
+SQL>     SELECT resettable.current_value() AS package_value FROM dual;
+
+PACKAGE_VALUE
+-------------
+           42
+
+1 row selected.
+----
+
+== Benefits
+
+Reduce package-state errors across deployments for code that can rebuild its state.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/lnpls/CREATE-PACKAGE-BODY-statement.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

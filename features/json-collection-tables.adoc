@@ -1,0 +1,52 @@
+= JSON Collection Tables
+:database-version: 23.5
+:database-category: json
+
+[[feature_summary]]
+
+`CREATE JSON COLLECTION TABLE` creates a collection with one `DATA` column. Oracle generates a document `_id` when omitted, and `WITH ETAG` includes version metadata.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE JSON COLLECTION TABLE notebooks WITH ETAG;
+INSERT INTO notebooks VALUES ('{"label":"Notebook"}');
+SELECT JSON_VALUE(data, '$.label') AS label,
+       CASE WHEN JSON_EXISTS(data, '$._id') THEN 'YES' END AS has_id,
+       CASE WHEN JSON_EXISTS(data, '$._metadata.etag') THEN 'YES' END AS has_etag
+FROM notebooks;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The inserted document has both a generated identifier and an entity tag.
+SQL> CREATE JSON COLLECTION TABLE notebooks WITH ETAG;
+
+JSON collection table NOTEBOOKS created.
+
+SQL>     INSERT INTO notebooks VALUES ('{"label":"Notebook"}');
+
+1 row inserted.
+
+SQL>     SELECT JSON_VALUE(data, '$.label') AS label,
+  2             CASE WHEN JSON_EXISTS(data, '$._id') THEN 'YES' END AS has_id,
+  3             CASE WHEN JSON_EXISTS(data, '$._metadata.etag') THEN 'YES' END AS has_etag
+  4      FROM notebooks;
+
+LABEL           HAS HAS
+--------------- --- ---
+Notebook        YES YES
+
+1 row selected.
+----
+
+== Benefits
+
+Store documents with database-managed identifiers and use entity tags for optimistic concurrency.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/json.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

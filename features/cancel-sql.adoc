@@ -1,0 +1,25 @@
+= Cancel a Running SQL Statement
+:database-version: 18.3
+:database-category: security sql
+
+[[feature_summary]]
+
+`ALTER SYSTEM CANCEL SQL` targets a running statement by session ID and serial number. An optional SQL ID limits the cancellation to the specified statement.
+
+[source,sql]
+[subs="verbatim"]
+----
+-- Use the IDs for a statement you are authorized to cancel.
+ALTER SYSTEM CANCEL SQL '181,12538';
+----
+
+NOTE: This example requires a second session running a cancellable statement and a connection authorized to use `ALTER SYSTEM`.
+
+== Benefits
+
+Interrupt an expensive or stuck statement while preserving the database session for subsequent work.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/admin/managing-processes.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

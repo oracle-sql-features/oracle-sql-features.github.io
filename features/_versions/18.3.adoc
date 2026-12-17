@@ -1,0 +1,5 @@
+= 18c
+
+Private temporary tables, polymorphic table functions, and qualified expressions are among the application development changes.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

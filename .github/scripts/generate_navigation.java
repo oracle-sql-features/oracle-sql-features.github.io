@@ -25,6 +25,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.FileVisitResult.CONTINUE;
 import static java.util.Locale.ENGLISH;
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toList;
 
 public class generate_navigation {
     public static void main(String... args) throws Exception {
@@ -40,7 +41,7 @@ public class generate_navigation {
         var partialsPath = Paths.get(pwd + "/docs/modules/features/partials").normalize().toAbsolutePath();
 
         var categoriesMap = new TreeMap<String, Set<Feature>>();
-        var versionsMap = new TreeMap<String, Set<Feature>>();
+        var versionsMap = new TreeMap<String, Set<Feature>>(generate_navigation::compareVersions);
 
         SourceFinder sourceFinder = new SourceFinder();
         Files.walkFileTree(featuresPath, sourceFinder);
@@ -154,7 +155,8 @@ public class generate_navigation {
             if (versions) {
                 // versions
                 Map<String, List<Feature>> versionedFeatures = features.stream()
-                    .collect(groupingBy(Feature::getVersion));
+                    .collect(groupingBy(Feature::getVersion,
+                        () -> new TreeMap<>(generate_navigation::compareVersions), toList()));
 
                 for (Map.Entry<String, List<Feature>> ve : versionedFeatures.entrySet()) {
                     String version = ve.getKey();
@@ -230,6 +232,20 @@ public class generate_navigation {
             }
         }
         Files.write(path.resolve("nav.adoc"), indexNav.toString().getBytes(UTF_8));
+    }
+
+    private static int compareVersions(String left, String right) {
+        var leftParts = left.split("\\.");
+        var rightParts = right.split("\\.");
+        for (int i = 0; i < Math.min(leftParts.length, rightParts.length); i++) {
+            int order = Integer.compare(Integer.parseInt(leftParts[i]), Integer.parseInt(rightParts[i]));
+            if (order != 0) {
+                return order;
+            }
+        }
+
+        int order = Integer.compare(leftParts.length, rightParts.length);
+        return order == 0 ? left.compareTo(right) : order;
     }
 
     private static void copyFeatures(Set<Feature> features, Path partials) throws IOException {
@@ -313,7 +329,7 @@ public class generate_navigation {
 
     private static class SourceFinder implements FileVisitor<Path> {
         private final Map<String, Category> categories = new TreeMap<>();
-        private final Map<String, Version> versions = new TreeMap<>();
+        private final Map<String, Version> versions = new TreeMap<>(generate_navigation::compareVersions);
         private final Map<String, Path> features = new LinkedHashMap<>();
         private final Set<Path> duplicates = new LinkedHashSet<>();
         private boolean success = true;

@@ -1,0 +1,48 @@
+= JSON_TRANSFORM Array Operations
+:database-version: 23.4
+:database-category: json
+
+[[feature_summary]]
+
+Additional `JSON_TRANSFORM` operations can prepend and sort array entries and use SQL/JSON path expressions when deriving values.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT JSON_SERIALIZE(
+  JSON_TRANSFORM(JSON('{"nums":[3,2,1]}'),
+    PREPEND '$.nums' = 10,
+    SORT '$.nums',
+    SET '$.total' = PATH '@.nums[*].sum()')
+  RETURNING VARCHAR2(100)) AS transformed
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The result sorts the four entries and adds their sum, 16.
+SQL> SELECT JSON_SERIALIZE(
+  2        JSON_TRANSFORM(JSON('{"nums":[3,2,1]}'),
+  3          PREPEND '$.nums' = 10,
+  4          SORT '$.nums',
+  5          SET '$.total' = PATH '@.nums[*].sum()')
+  6        RETURNING VARCHAR2(100)) AS transformed
+  7      FROM dual;
+
+TRANSFORMED
+--------------------------------------------------
+{"nums":[1,2,3,10],"total":16}
+
+1 row selected.
+----
+
+== Benefits
+
+Perform document-local transformations in SQL without extracting and rebuilding the array in application code.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/oracle-sql-function-json_transform.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

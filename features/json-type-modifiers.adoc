@@ -1,0 +1,65 @@
+= JSON Type Modifiers
+:database-version: 23.8
+:database-category: json
+
+[[feature_summary]]
+
+JSON type modifiers constrain the top-level shape and can describe array elements and cardinality.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE json_shape (doc JSON(OBJECT));
+INSERT INTO json_shape VALUES ('{"name":"Notebook"}');
+SELECT COUNT(*) AS stored_objects FROM json_shape;
+INSERT INTO json_shape VALUES ('["not an object"]');
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The object is stored, and the array is rejected by the OBJECT modifier.
+SQL> set sqlformat default
+SQL Format Cleared
+SQL> set feedback on
+SQL> set linesize 160
+SQL> set long 5000
+SQL> set serveroutput on
+SQL>
+SQL> set echo on
+SQL> CREATE TABLE json_shape (doc JSON(OBJECT));
+
+Table JSON_SHAPE created.
+
+SQL>     INSERT INTO json_shape VALUES ('{"name":"Notebook"}');
+
+1 row inserted.
+
+SQL>     SELECT COUNT(*) AS stored_objects FROM json_shape;
+
+STORED_OBJECTS
+--------------
+             1
+
+1 row selected.
+
+SQL>     INSERT INTO json_shape VALUES ('["not an object"]');
+
+Error starting at line : 11
+In command -
+    INSERT INTO json_shape VALUES ('["not an object"]')
+Error at Command Line : 11 Column : 17
+Error report -
+SQL Error: ORA-42700: jsontype ('ARRAY') instance does not match 'JSON( OBJECT )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+----
+
+== Benefits
+
+Validate document shape as part of the column definition.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/json-data-type.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

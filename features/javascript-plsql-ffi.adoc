@@ -1,0 +1,59 @@
+= JavaScript Foreign Function Interface for PL/SQL
+:database-version: 23.7
+:database-category: javascript plsql
+
+[[feature_summary]]
+
+An MLE JavaScript function can use `mle-js-plsql-ffi` to resolve and call a PL/SQL package.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE FUNCTION js_lower(input_text VARCHAR2) RETURN VARCHAR2
+AS MLE LANGUAGE JAVASCRIPT {{
+  const { resolvePackage } = await import('mle-js-plsql-ffi');
+  const output = resolvePackage('dbms_output');
+  output.put_line(INPUT_TEXT);
+  return INPUT_TEXT.toLowerCase();
+}};
+/
+SET SERVEROUTPUT ON
+SELECT js_lower('NOTEBOOK') AS lower_text FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The PL/SQL package prints NOTEBOOK and the JavaScript function returns notebook.
+SQL> CREATE FUNCTION js_lower(input_text VARCHAR2) RETURN VARCHAR2
+  2      AS MLE LANGUAGE JAVASCRIPT {{
+  3        const { resolvePackage } = await import('mle-js-plsql-ffi');
+  4        const output = resolvePackage('dbms_output');
+  5        output.put_line(INPUT_TEXT);
+  6        return INPUT_TEXT.toLowerCase();
+  7      }};
+  8  /
+
+Function JS_LOWER compiled
+
+SQL> SET SERVEROUTPUT ON
+SQL>     SELECT js_lower('NOTEBOOK') AS lower_text FROM dual;
+
+LOWER_TEXT
+--------------------
+notebook
+
+1 row selected.
+
+NOTEBOOK
+----
+
+== Benefits
+
+Reuse database packages from JavaScript without writing a separate SQL query for each call.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/mlejs/introduction-pl-sql-foreign-function-interface.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

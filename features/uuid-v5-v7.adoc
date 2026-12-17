@@ -1,0 +1,41 @@
+= UUID Versions 5 and 7
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+`UUID` supports version 5 identifiers derived from a namespace and name, and version 7 identifiers with a timestamp component.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT RAW_TO_UUID(UUID(5, 'url', 'https://example.com/items/1')) AS named_uuid,
+       RAW_TO_UUID(UUID(7)) AS timed_uuid
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The version 5 value is repeatable for the same namespace and name. The version 7 value varies per
+-- execution.
+SQL> SELECT RAW_TO_UUID(UUID(5, 'url', 'https://example.com/items/1')) AS named_uuid,
+  2             RAW_TO_UUID(UUID(7)) AS timed_uuid
+  3      FROM dual;
+
+NAMED_UUID                           TIMED_UUID
+------------------------------------ ------------------------------------
+28422d74-44a8-5af0-a063-5627fcc2f571 01a27e52-5196-7c7a-8f85-385c383d8c66
+
+1 row selected.
+----
+
+== Benefits
+
+Use reproducible identifiers for named entities or time-based identifiers for newly generated records.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/uuid.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

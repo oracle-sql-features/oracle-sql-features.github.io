@@ -1,0 +1,98 @@
+= SQL Analysis Report in Execution Plans
+:database-version: 23.4
+:database-category: performance sql
+
+[[feature_summary]]
+
+The SQL Analysis Report in `DBMS_XPLAN` can identify potentially expensive constructs and suggest changes. It accompanies the plan when the optimizer reports findings.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE analysis_orders AS
+  SELECT LEVEL AS quantity FROM dual CONNECT BY LEVEL <= 10;
+CREATE TABLE analysis_products AS
+  SELECT LEVEL AS id FROM dual CONNECT BY LEVEL <= 10;
+EXPLAIN PLAN SET STATEMENT_ID = 'ANALYSIS' FOR
+  SELECT SUM(o.quantity)
+  FROM analysis_orders o, analysis_products p
+  WHERE p.id > 1;
+SELECT plan_table_output
+FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANALYSIS', 'TYPICAL'));
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The plan and SQL Analysis Report identify the Cartesian product caused by the missing join
+-- condition.
+SQL> CREATE TABLE analysis_orders AS
+  2        SELECT LEVEL AS quantity FROM dual CONNECT BY LEVEL <= 10;
+
+Table ANALYSIS_ORDERS created.
+
+SQL>     CREATE TABLE analysis_products AS
+  2        SELECT LEVEL AS id FROM dual CONNECT BY LEVEL <= 10;
+
+Table ANALYSIS_PRODUCTS created.
+
+SQL>     EXPLAIN PLAN SET STATEMENT_ID = 'ANALYSIS' FOR
+  2        SELECT SUM(o.quantity)
+  3        FROM analysis_orders o, analysis_products p
+  4        WHERE p.id > 1;
+
+Explained.
+
+SQL>     SELECT plan_table_output
+  2      FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANALYSIS', 'TYPICAL'));
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+Plan hash value: 4104296174
+
+----------------------------------------------------------------------------------------------------------
+| Id  | Operation              | Name                   | Rows  | Bytes | Cost (%CPU)| Time     | Inst   |
+----------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT REMOTE|                        |     1 |     6 |    15   (0)| 00:00:01 |        |
+|   1 |  SORT AGGREGATE        |                        |     1 |     6 |            |          |        |
+|   2 |   MERGE JOIN CARTESIAN |                        |    90 |   540 |    15   (0)| 00:00:01 |        |
+|*  3 |    TABLE ACCESS FULL   | ANALYSIS_PRODUCTS      |     9 |    27 |     3   (0)| 00:00:01 | FREEP~ |
+|   4 |    BUFFER SORT         |                        |    10 |    30 |    12   (0)| 00:00:01 |        |
+|   5 |     TABLE ACCESS FULL  | ANALYSIS_ORDERS        |    10 |    30 |     1   (0)| 00:00:01 | FREEP~ |
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+----------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   3 - filter("P"."ID">1)
+
+Note
+-----
+   - fully remote statement
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL Analysis Report (identified by operation id/Query Block Name/Object Alias):
+-------------------------------------------------------------------------------
+
+   1 -  SEL$1
+           -  The query block has 1 cartesian product which may be
+              expensive. Consider adding join conditions or removing the
+              disconnected tables or views.
+
+29 rows selected.
+----
+
+== Benefits
+
+Find queries worth investigating for unnecessary duplicate elimination, conversions, and join issues.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/tgsql/influencing-the-optimizer.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

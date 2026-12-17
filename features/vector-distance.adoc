@@ -1,0 +1,45 @@
+= Vector Distance Measures
+:database-version: 23.4
+:database-category: vector
+
+[[feature_summary]]
+
+`VECTOR_DISTANCE` scores embeddings using a selected metric, including cosine and Euclidean distance. Order by distance to rank the closest candidates.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH candidates(id, embedding) AS (
+  SELECT 1, '[1,0]' FROM dual UNION ALL SELECT 2, '[0,1]' FROM dual
+)
+SELECT id, VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), COSINE) AS distance
+FROM candidates ORDER BY distance, id;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The identical vector ranks first with zero cosine distance.
+SQL> WITH candidates(id, embedding) AS (
+  2        SELECT 1, '[1,0]' FROM dual UNION ALL SELECT 2, '[0,1]' FROM dual
+  3      )
+  4      SELECT id, VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), COSINE) AS distance
+  5      FROM candidates ORDER BY distance, id;
+
+        ID   DISTANCE
+---------- ----------
+         1          0
+         2   1.0E+000
+
+2 rows selected.
+----
+
+== Benefits
+
+Rank semantic search candidates directly in SQL with the distance metric expected by the embedding model.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/vector_distance.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

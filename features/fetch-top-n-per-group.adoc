@@ -1,0 +1,49 @@
+= Fetch Top-N Rows per Group
+:database-version: 23.4
+:database-category: sql
+
+[[feature_summary]]
+
+The partitioned row-limiting clause can return the first N rows within each group. The ordering controls which rows qualify.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH scores(team, points) AS (
+  SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual UNION ALL
+  SELECT 'B', 8 FROM dual UNION ALL SELECT 'B', 5 FROM dual
+)
+SELECT team, points FROM scores
+ORDER BY team, points DESC
+FETCH FIRST 2 PARTITION BY team, 1 ROW ONLY;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The query returns the highest score for each of the two teams.
+SQL> WITH scores(team, points) AS (
+  2        SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual UNION ALL
+  3        SELECT 'B', 8 FROM dual UNION ALL SELECT 'B', 5 FROM dual
+  4      )
+  5      SELECT team, points FROM scores
+  6      ORDER BY team, points DESC
+  7      FETCH FIRST 2 PARTITION BY team, 1 ROW ONLY;
+
+T     POINTS
+- ----------
+A          9
+B          8
+
+2 rows selected.
+----
+
+== Benefits
+
+Write top-per-group reports without a separate window function and rank filter.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
