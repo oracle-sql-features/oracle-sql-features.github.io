@@ -4,67 +4,130 @@
 
 [[feature_summary]]
 
-A `RESERVABLE` numeric column supports additive updates such as decrementing stock. The database tracks pending reservations and checks the resulting value against applicable constraints.
+When many orders decrement the stock for one popular product, its quantity becomes a _hot column_. Concurrent writes to the same row can queue behind a row lock, increasing order latency and limiting throughput even when there is plenty of stock.
+
+Declaring a numeric column `RESERVABLE` lets Oracle record an increment or decrement as a pending amount in a reservation journal. Several transactions can reserve against the same column of the same row before any of them commits. Oracle uses pending reservations when checking bounds such as `CHECK (quantity >= 0)`. At commit, Oracle briefly locks the row to apply the reserved change. A rollback discards the pending change.
+
+== Set up the stock table
+
+Open two separate SQLcl sessions connected to the same schema and run `SET AUTOCOMMIT OFF` in both. In Session A, create the table and commit the starting quantity of 100 units for product 1.
 
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE TABLE stock (
-  id NUMBER PRIMARY KEY, quantity NUMBER RESERVABLE CHECK (quantity >= 0)
+CREATE TABLE stock_reservable (
+  id       NUMBER PRIMARY KEY,
+  quantity NUMBER RESERVABLE NOT NULL CHECK (quantity >= 0)
 );
-INSERT INTO stock VALUES (1, 100);
-UPDATE stock SET quantity = quantity - 20 WHERE id = 1;
-SELECT quantity AS before_commit FROM stock WHERE id = 1;
+
+INSERT INTO stock_reservable (id, quantity) VALUES (1, 100);
 COMMIT;
-SELECT quantity AS after_commit FROM stock WHERE id = 1;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The row still shows 100 before commit. Committing applies the reservation and leaves 80. Concurrent
--- reservations require two sessions.
-SQL> CREATE TABLE stock (
-  2        id NUMBER PRIMARY KEY, quantity NUMBER RESERVABLE CHECK (quantity >= 0)
-  3      );
+-- Start with 100 units of product 1.
+SQL> CREATE TABLE stock_reservable (
+  2    id       NUMBER PRIMARY KEY,
+  3    quantity NUMBER RESERVABLE NOT NULL CHECK (quantity >= 0)
+  4  );
 
-Table STOCK created.
+Table STOCK_RESERVABLE created.
 
-SQL>     INSERT INTO stock VALUES (1, 100);
+SQL> INSERT INTO stock_reservable (id, quantity) VALUES (1, 100);
 
 1 row inserted.
 
-SQL>     UPDATE stock SET quantity = quantity - 20 WHERE id = 1;
+SQL> COMMIT;
+
+Commit complete.
+----
+
+== Reserve stock in two concurrent sessions
+
+Follow the session labels in the transcript. Run each `UPDATE` against product 1 and wait for SQLcl to return the prompt before issuing any commit.
+
+. In Session A, turn timing on and reserve 20 units. Leave the transaction open after the update returns.
+. In Session B, turn timing on and reserve 50 units from the same row. This update also returns while Session A's transaction is open. Query the stored quantity. It is still 100 because both reservations are pending.
+. Commit Session B and query again. The stored quantity is 50. Session A's reservation has yet to be applied.
+. Commit Session A and run the final query in both sessions. Both see 30 units for product 1, which is 100 minus 20 minus 50.
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Session A. Reserve 20 units and leave the transaction open.
+SQL> SET TIMING ON
+SQL> UPDATE stock_reservable SET quantity = quantity - 20 WHERE id = 1;
 
 1 row updated.
 
-SQL>     SELECT quantity AS before_commit FROM stock WHERE id = 1;
+Elapsed: 00:00:00.016
+SQL> SET TIMING OFF
 
-BEFORE_COMMIT
--------------
-          100
+-- Session B. Reserve 50 units in the same row while A is still open.
+SQL> SET TIMING ON
+SQL> UPDATE stock_reservable SET quantity = quantity - 50 WHERE id = 1;
+
+1 row updated.
+
+Elapsed: 00:00:00.025
+SQL> SET TIMING OFF
+
+-- Session B. Both reservations are pending. The stored quantity is 100.
+SQL> SELECT id AS product_id, quantity FROM stock_reservable WHERE id = 1;
+
+PRODUCT_ID   QUANTITY
+---------- ----------
+         1        100
 
 1 row selected.
 
-SQL>     COMMIT;
+-- Session B. Commit the 50-unit reservation. A's 20 is still pending.
+SQL> COMMIT;
 
 Commit complete.
 
-SQL>     SELECT quantity AS after_commit FROM stock WHERE id = 1;
+SQL> SELECT id AS product_id, quantity FROM stock_reservable WHERE id = 1;
 
-AFTER_COMMIT
-------------
-          80
+PRODUCT_ID   QUANTITY
+---------- ----------
+         1         50
+
+1 row selected.
+
+-- Session A. Commit the 20-unit reservation and check the final quantity.
+SQL> COMMIT;
+
+Commit complete.
+
+SQL> SELECT id AS product_id, quantity FROM stock_reservable WHERE id = 1;
+
+PRODUCT_ID   QUANTITY
+---------- ----------
+         1         30
+
+1 row selected.
+
+-- Session B. Run the same query after A commits and confirm the total.
+SQL> SELECT id AS product_id, quantity FROM stock_reservable WHERE id = 1;
+
+PRODUCT_ID   QUANTITY
+---------- ----------
+         1         30
 
 1 row selected.
 ----
 
+The two updates returned in 16 ms and 25 ms in this run. Both returned before either session committed, so neither update had to wait for the other transaction to finish.
+
 == Benefits
 
-Let independent transactions reserve quantities against the same row while protecting bounds such as nonnegative stock.
+Lock-free reservations let concurrent orders keep working after reserving stock against the same product. The database applies each amount at commit and enforces the stock bound, so the application can issue a relative update such as `quantity = quantity - 20`. The same pattern applies to other frequently updated quantities with a limit, such as available seats or units of a quota.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/using-lock-free-reservation.html[Oracle documentation]
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/using-lock-free-reservation.html[Oracle Database Development Guide: Using Lock-Free Reservation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/oltp_dbarch.html[Oracle New Features Guide: Lock-Free Reservation]

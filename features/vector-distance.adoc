@@ -4,42 +4,178 @@
 
 [[feature_summary]]
 
-`VECTOR_DISTANCE` scores embeddings using a selected metric, including cosine and Euclidean distance. Order by distance to rank the closest candidates.
+`VECTOR_DISTANCE` compares two vectors using a selected metric. For similarity search, order by distance in ascending order to rank the closest matches first. Different metrics can rank the same candidates differently.
+
+== Choose a distance metric
+
+[cols="1,3",options="header"]
+|===
+|Metric |What it measures
+
+|`COSINE`
+|One minus cosine similarity. It compares direction and ignores magnitude. Two nonzero vectors pointing in the same direction have zero cosine distance.
+
+|`EUCLIDEAN`
+|Straight-line distance, also called L2. It measures the square root of the sum of squared differences between coordinates.
+
+|`EUCLIDEAN_SQUARED`
+|The sum of squared coordinate differences, also called `L2_SQUARED`. It gives the same ordering as Euclidean distance, but its values and distance thresholds are on a different scale.
+
+|`MANHATTAN`
+|The sum of absolute coordinate differences, also called L1. Think of counting the blocks traveled along a street grid.
+
+|`DOT`
+|The negative dot product. The dot product reflects both direction and magnitude. Oracle negates it so a larger dot product sorts earlier when you order by distance. Use `INNER_PRODUCT` for the dot product itself.
+
+|`HAMMING`
+|The number of positions at which two vectors differ. For binary vectors, it counts differing bits.
+
+|`JACCARD`
+|For two binary vectors, one minus the number of shared set bits divided by the number of bits set in either vector. It measures overlap of present features without counting shared zeros. Available in SQL starting with Release Update 23.6.
+|===
+
+Use the metric recommended for your embedding model. When you use an approximate vector index, use the same metric in the query and the index definition. Oracle added the `BINARY` vector format in Release Update 23.5.
+
+=== Compare cosine and Euclidean distance
+
+Both `[1,0]` and `[3,0]` point in the same direction. Cosine distance treats them as equally close to `[1,0]`. Euclidean distance places `[1,1]` closer to `[1,0]` than `[3,0]` because the coordinate change is smaller.
 
 [source,sql]
 [subs="verbatim"]
 ----
-WITH candidates(id, embedding) AS (
-  SELECT 1, '[1,0]' FROM dual UNION ALL SELECT 2, '[0,1]' FROM dual
+WITH candidates (id, embedding) AS (
+  VALUES (1, '[1,0]'), (2, '[3,0]'), (3, '[1,1]')
 )
-SELECT id, VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), COSINE) AS distance
-FROM candidates ORDER BY distance, id;
+SELECT id,
+       ROUND(VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), COSINE), 3)
+         AS cosine_distance,
+       VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), EUCLIDEAN)
+         AS euclidean_distance
+FROM candidates
+ORDER BY id;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The identical vector ranks first with zero cosine distance.
-SQL> WITH candidates(id, embedding) AS (
-  2        SELECT 1, '[1,0]' FROM dual UNION ALL SELECT 2, '[0,1]' FROM dual
-  3      )
-  4      SELECT id, VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), COSINE) AS distance
-  5      FROM candidates ORDER BY distance, id;
+-- Row 2 has zero cosine distance and a Euclidean distance of 2.
+SQL> WITH candidates (id, embedding) AS (
+  2    VALUES (1, '[1,0]'), (2, '[3,0]'), (3, '[1,1]')
+  3  )
+  4  SELECT id,
+  5         ROUND(VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), COSINE), 3)
+  6           AS cosine_distance,
+  7         VECTOR_DISTANCE(TO_VECTOR(embedding), TO_VECTOR('[1,0]'), EUCLIDEAN)
+  8           AS euclidean_distance
+  9  FROM candidates
+ 10  ORDER BY id;
 
-        ID   DISTANCE
----------- ----------
-         1          0
-         2   1.0E+000
+        ID COSINE_DISTANCE EUCLIDEAN_DISTANCE
+---------- --------------- ------------------
+         1           0.000                  0
+         2           0.000                  2
+         3           0.293                  1
+
+3 rows selected.
+
+----
+
+== Combine vector search with relational and JSON filters
+
+A nearby embedding can identify an article about the right topic, while the application's rules determine whether the article belongs in the results. SQL can apply those rules and rank the eligible rows in the same query. Fixed business attributes such as publication status can live in relational columns, and metadata such as language can live in JSON. The query returns the article directly, so the application can work with the result without making a separate lookup for its title or status.
+
+The example searches for refund help. The `WHERE` clause requires a published article, uses `JSON_VALUE` to require English metadata, and limits cosine distance to 0.1. The sample vectors are illustrative. In an application, embed the user's query with the model used for the stored content and choose a threshold based on the results for that model.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE support_articles (
+  article_id NUMBER PRIMARY KEY,
+  title      VARCHAR2(50) NOT NULL,
+  status     VARCHAR2(10) NOT NULL,
+  metadata   JSON,
+  embedding  VECTOR(2, FLOAT32)
+);
+
+INSERT INTO support_articles VALUES
+  (1, 'Request a refund', 'PUBLISHED', JSON('{"language":"en"}'), TO_VECTOR('[1,0]')),
+  (2, 'Return a purchase', 'PUBLISHED', JSON('{"language":"en"}'), TO_VECTOR('[1,0.25]')),
+  (3, 'Refund policy draft', 'DRAFT', JSON('{"language":"en"}'), TO_VECTOR('[1,0]')),
+  (4, 'Erstattung beantragen', 'PUBLISHED', JSON('{"language":"de"}'), TO_VECTOR('[1,0]')),
+  (5, 'Reset your password', 'PUBLISHED', JSON('{"language":"en"}'), TO_VECTOR('[0,1]'));
+COMMIT;
+
+WITH query_embedding AS (
+  SELECT TO_VECTOR('[1,0]') AS embedding
+)
+SELECT a.article_id, a.title,
+       VECTOR_DISTANCE(a.embedding, q.embedding, COSINE) AS distance
+FROM support_articles a CROSS JOIN query_embedding q
+WHERE a.status = 'PUBLISHED'
+  AND JSON_VALUE(a.metadata, '$.language') = 'en'
+  AND VECTOR_DISTANCE(a.embedding, q.embedding, COSINE) <= 0.1
+ORDER BY distance, a.article_id;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The sample has two matches and one row excluded by each of the three filters.
+SQL> CREATE TABLE support_articles (
+  2    article_id NUMBER PRIMARY KEY,
+  3    title      VARCHAR2(50) NOT NULL,
+  4    status     VARCHAR2(10) NOT NULL,
+  5    metadata   JSON,
+  6    embedding  VECTOR(2, FLOAT32)
+  7  );
+
+Table SUPPORT_ARTICLES created.
+
+SQL>
+SQL> INSERT INTO support_articles VALUES
+  2    (1, 'Request a refund', 'PUBLISHED', JSON('{"language":"en"}'), TO_VECTOR('[1,0]')),
+  3    (2, 'Return a purchase', 'PUBLISHED', JSON('{"language":"en"}'), TO_VECTOR('[1,0.25]')),
+  4    (3, 'Refund policy draft', 'DRAFT', JSON('{"language":"en"}'), TO_VECTOR('[1,0]')),
+  5    (4, 'Erstattung beantragen', 'PUBLISHED', JSON('{"language":"de"}'), TO_VECTOR('[1,0]')),
+  6    (5, 'Reset your password', 'PUBLISHED', JSON('{"language":"en"}'), TO_VECTOR('[0,1]'));
+
+5 rows inserted.
+
+SQL> COMMIT;
+
+Commit complete.
+
+SQL>
+-- Only published English articles within the cosine distance threshold qualify.
+SQL> WITH query_embedding AS (
+  2    SELECT TO_VECTOR('[1,0]') AS embedding
+  3  )
+  4  SELECT a.article_id, a.title,
+  5         VECTOR_DISTANCE(a.embedding, q.embedding, COSINE) AS distance
+  6  FROM support_articles a CROSS JOIN query_embedding q
+  7  WHERE a.status = 'PUBLISHED'
+  8    AND JSON_VALUE(a.metadata, '$.language') = 'en'
+  9    AND VECTOR_DISTANCE(a.embedding, q.embedding, COSINE) <= 0.1
+ 10  ORDER BY distance, a.article_id;
+
+ARTICLE_ID TITLE                          DISTANCE
+---------- ------------------------------ --------
+         1 Request a refund                  0.000
+         2 Return a purchase                 0.030
 
 2 rows selected.
 ----
 
+The draft and the German article share the query's vector, but fail the status and language filters respectively. The password article is published and in English, but its cosine distance is 1. Only the two relevant published English articles qualify, and the query returns the closest first.
+
 == Benefits
 
-Rank semantic search candidates directly in SQL with the distance metric expected by the embedding model.
+You can express exact business rules and similarity in one SQL statement. The same pattern works with relational joins, for example to search only products that are in stock or articles that belong to a particular customer.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/vector_distance.html[Oracle documentation]
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/vector_distance.html[VECTOR_DISTANCE in the SQL Language Reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/july-2024-release-update-23.5.html[Binary vector support in Release Update 23.5]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/october-2024-release-update-23.6.html[Jaccard distance in Release Update 23.6]

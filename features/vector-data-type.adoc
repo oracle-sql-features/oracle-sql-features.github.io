@@ -6,11 +6,46 @@
 
 The `VECTOR` type stores numeric embeddings. A column can fix the number of dimensions and the element format. Use `TO_VECTOR` and `FROM_VECTOR` to convert between embeddings and text.
 
+== What is a vector for?
+
+A vector is an ordered list of numbers. An _embedding_ is a vector produced by a model to represent input such as a paragraph, an image, or a search query. The model learns a space in which related inputs tend to be close together. Individual coordinates usually have no useful interpretation on their own. The position of the whole vector relative to other vectors is what makes it useful. But only if the vectors are calculated using the same model!
+
+For example, someone searching for _how do I get a refund?_ might want a document titled _Returns and reimbursement_. A search system can embed the user's query, compare it with the stored document embeddings using a distance metric such as cosine distance, and rank the closest matches. The same technique can retrieve similar products or find relevant passages to supply to a language model in retrieval-augmented generation (RAG).
+
+Embeddings aren't limited to text input. Given the right model, you can use other input sources as well.
+
+== Dense and sparse vectors
+
+A dense vector stores a value for every dimension, including zeros. Many models used for semantic search produce dense embeddings. A sparse vector stores the total number of dimensions and the positions and values of its nonzero entries. For example, a sparse representation of `[0,0,7,0,0]` records five dimensions and the value 7 at the third position. This can save space when most dimensions are zero, as in a vector that counts words from a large vocabulary.
+
+The SQL example below uses a dense vector. Oracle added `SPARSE` storage in link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/october-2024-release-update-23.6.html[Release Update 23.6], which requires `COMPATIBLE` to be set to 23.6.0 or higher for sparse vectors.
+
+== Why store vectors in the database?
+
+Generate document embeddings when you load or change the source content, then reuse those stored embeddings for each search. Store them alongside the source text or a key that identifies it, together with attributes such as product category, language, or publication status. A single SQL query can filter for published articles in the requested language, rank their embeddings by distance, and return the original articles.
+
+A native `VECTOR` column gives Oracle a typed value it can compare with `VECTOR_DISTANCE` and use in a vector index for approximate nearest-neighbor search. With `VECTOR(3, FLOAT32)`, the declaration specifies three dimensions and 32-bit floating-point elements. In a real application, choose the dimensions and format to match the embeddings your model produces.
+
+== Where are embeddings calculated?
+
+An embedding model calculates the numbers. You can run that model inside Oracle or generate the vectors elsewhere and store the results in Oracle.
+
+* *Inside the database.* Import a compatible pretrained ONNX embedding model and call `VECTOR_EMBEDDING` in SQL. The database runs inference and returns a `VECTOR` that you can insert into a column or use in a similarity query. This path can process text that is already in Oracle without sending it to an external embedding service.
+* *Outside the database.* An application or ingestion job can run a model locally or call a hosted embedding service. It then sends the resulting numbers to Oracle as a vector bind value with a compatible driver, or as text for `TO_VECTOR`. Oracle can also initiate a call to a configured external provider through an embedding utility such as `DBMS_VECTOR.UTL_TO_EMBEDDING`. In that case the provider still runs the model.
+
+Use the same model version for the stored content and the search queries so their vectors share an embedding space. If the model specifies different input modes for documents and queries, use the relevant mode for each. Two models can return vectors with the same number of dimensions while assigning those coordinates different meanings.
+
+== Store and retrieve a vector
+
+The three numbers in this example are supplied directly to demonstrate conversion. `TO_VECTOR` parses the numbers into Oracle's native type. `FROM_VECTOR` serializes the stored value back to text. Model inference is a separate step.
+
 [source,sql]
 [subs="verbatim"]
 ----
 CREATE TABLE embeddings (id NUMBER, embedding VECTOR(3, FLOAT32));
+
 INSERT INTO embeddings VALUES (1, TO_VECTOR('[1,2,3]'));
+
 SELECT id, FROM_VECTOR(embedding RETURNING VARCHAR2) AS embedding_text
 FROM embeddings;
 ----
@@ -19,7 +54,9 @@ FROM embeddings;
 [source,sql]
 [subs="verbatim"]
 ----
--- The three-dimensional embedding round-trips through the VECTOR column.
+-- The three-dimensional embedding round-trips through the VECTOR column. Real vectors produced
+-- by embedding models have 512, 768, or more dimensions. If you are unsure, don't specify the
+-- number of dimensions in your column.
 SQL> CREATE TABLE embeddings (id NUMBER, embedding VECTOR(3, FLOAT32));
 
 Table EMBEDDINGS created.
@@ -40,9 +77,11 @@ SQL>     SELECT id, FROM_VECTOR(embedding RETURNING VARCHAR2) AS embedding_text
 
 == Benefits
 
-Store model embeddings in an explicit database type and exchange them with clients as structured text when needed.
+Store embeddings with the data they describe so similarity search can use the same SQL filters and joins as the rest of the application. Generate the embeddings wherever the model needs to run and use the same `VECTOR` column for storage and retrieval.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/create-tables-using-vector-data-type.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/overview-ai-vector-search.html[Overview of Oracle AI Vector Search]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/create-tables-using-vector-data-type.html[Creating tables with the VECTOR data type]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/generate-vector-embeddings-node.html[Generating embeddings inside or outside Oracle Database]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

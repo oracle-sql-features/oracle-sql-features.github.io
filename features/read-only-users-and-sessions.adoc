@@ -10,8 +10,11 @@ A read-only session can query data but is restricted from persistent changes. Ad
 [subs="verbatim"]
 ----
 ALTER SESSION SET READ_ONLY = TRUE;
-SELECT 1 AS read_succeeds FROM dual;
+
+SELECT 1 AS read_succeeds;
+
 CREATE TABLE read_only_test (id NUMBER);
+
 ALTER SESSION SET READ_ONLY = FALSE;
 ----
 

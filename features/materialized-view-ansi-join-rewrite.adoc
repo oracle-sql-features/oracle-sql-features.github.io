@@ -9,19 +9,25 @@ A materialized view can participate in query rewrite when its defining query use
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE TABLE mv_customers (id NUMBER PRIMARY KEY, name VARCHAR2(20));
-CREATE TABLE mv_orders (id NUMBER PRIMARY KEY, customer_id NUMBER NOT NULL
-  REFERENCES mv_customers(id));
-INSERT INTO mv_customers VALUES (1, 'Acme');
-INSERT INTO mv_orders VALUES (101, 1);
+CREATE TABLE customers (id NUMBER PRIMARY KEY, name VARCHAR2(20));
+
+CREATE TABLE orders (id NUMBER PRIMARY KEY, customer_id NUMBER NOT NULL
+  REFERENCES customers(id));
+
+INSERT INTO customers VALUES (1, 'Acme');
+INSERT INTO orders VALUES (101, 1);
+
 CREATE MATERIALIZED VIEW sales_summary ENABLE QUERY REWRITE AS
   SELECT c.name, COUNT(*) AS order_count
-  FROM mv_orders o JOIN mv_customers c ON c.id = o.customer_id
+  FROM orders o JOIN customers c ON c.id = o.customer_id
   GROUP BY c.name;
+
 EXPLAIN PLAN SET STATEMENT_ID = 'ANSI_REWRITE' FOR
-  SELECT /*+ REWRITE(sales_summary) */ c.name, COUNT(*) AS order_count
-  FROM mv_orders o, mv_customers c
-  WHERE c.id = o.customer_id GROUP BY c.name;
+   SELECT /*+ REWRITE(sales_summary) */ c.name, COUNT(*) AS order_count
+     FROM orders o, customers c
+    WHERE c.id = o.customer_id
+ GROUP BY c.name;
+
 SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANSI_REWRITE'));
 ----
 
@@ -30,58 +36,53 @@ SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANSI_REWRITE'));
 [subs="verbatim"]
 ----
 -- The view is built from an ANSI join. The plan shows the access path chosen for the equivalent query.
-SQL> CREATE TABLE mv_customers (id NUMBER PRIMARY KEY, name VARCHAR2(20));
+SQL> CREATE TABLE customers (id NUMBER PRIMARY KEY, name VARCHAR2(20));
 
-Table MV_CUSTOMERS created.
+Table CUSTOMERS created.
 
-SQL>     CREATE TABLE mv_orders (id NUMBER PRIMARY KEY, customer_id NUMBER NOT NULL
-  2        REFERENCES mv_customers(id));
+SQL> CREATE TABLE orders (id NUMBER PRIMARY KEY, customer_id NUMBER NOT NULL
+  2*   REFERENCES customers(id));
 
-Table MV_ORDERS created.
+Table ORDERS created.
 
-SQL>     INSERT INTO mv_customers VALUES (1, 'Acme');
-
-1 row inserted.
-
-SQL>     INSERT INTO mv_orders VALUES (101, 1);
+SQL> INSERT INTO customers VALUES (1, 'Acme');
 
 1 row inserted.
 
-SQL>     CREATE MATERIALIZED VIEW sales_summary ENABLE QUERY REWRITE AS
-  2        SELECT c.name, COUNT(*) AS order_count
-  3        FROM mv_orders o JOIN mv_customers c ON c.id = o.customer_id
-  4        GROUP BY c.name;
+SQL> INSERT INTO orders VALUES (101, 1);
+
+1 row inserted.
+
+SQL> CREATE MATERIALIZED VIEW sales_summary ENABLE QUERY REWRITE AS
+  2    SELECT c.name, COUNT(*) AS order_count
+  3    FROM orders o JOIN customers c ON c.id = o.customer_id
+  4*   GROUP BY c.name;
 
 Materialized view SALES_SUMMARY created.
 
-SQL>     EXPLAIN PLAN SET STATEMENT_ID = 'ANSI_REWRITE' FOR
-  2        SELECT /*+ REWRITE(sales_summary) */ c.name, COUNT(*) AS order_count
-  3        FROM mv_orders o, mv_customers c
-  4        WHERE c.id = o.customer_id GROUP BY c.name;
+SQL> EXPLAIN PLAN SET STATEMENT_ID = 'ANSI_REWRITE' FOR
+  2     SELECT /*+ REWRITE(sales_summary) */ c.name, COUNT(*) AS order_count
+  3       FROM orders o, customers c
+  4      WHERE c.id = o.customer_id
+  5*  GROUP BY c.name;
 
 Explained.
 
-SQL>     SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANSI_REWRITE'));
+SQL> SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANSI_REWRITE'));
+
 
 PLAN_TABLE_OUTPUT
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-Plan hash value: 3745255223
+_________________________________________________________________________________________________________
+Plan hash value: 738593677
 
-------------------------------------------------------------------------------------------------------------
-| Id  | Operation                    | Name               | Rows  | Bytes | Cost (%CPU)| Time     | Inst   |
-------------------------------------------------------------------------------------------------------------
-|   0 | SELECT STATEMENT REMOTE      |                    |     1 |     8 |     3   (0)| 00:00:01 |        |
-|   1 |  MAT_VIEW REWRITE ACCESS FULL| SALES_SUMMARY      |     1 |     8 |     3   (0)| 00:00:01 | FREEP~ |
-------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------
+| Id  | Operation                            | Name          | Rows  | Bytes | Cost (%CPU)| Time     |
+------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                     |               |     1 |     8 |     3   (0)| 00:00:01 |
+|   1 |  MAT_VIEW REWRITE ACCESS STORAGE FULL| SALES_SUMMARY |     1 |     8 |     3   (0)| 00:00:01 |
+------------------------------------------------------------------------------------------------------
 
-Note
------
-
-PLAN_TABLE_OUTPUT
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-   - fully remote statement
-
-12 rows selected.
+8 rows selected.
 ----
 
 == Benefits

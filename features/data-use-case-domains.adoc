@@ -4,17 +4,24 @@
 
 [[feature_summary]]
 
-A SQL domain bundles a data type and rules such as a check constraint, default, display expression, and ordering expression. Multiple columns can reuse the same domain.
+A data use case domain is a reusable schema object that describes what a value means and the rules that apply to it. Depending on the domain, those rules can include constraints, defaults, display and order expressions, or annotations. Associate the domain with table columns to apply the definition wherever the application stores that kind of data.
+
+The examples that create domains require the `CREATE DOMAIN` system privilege. Each example inserts a valid value and then deliberately tries a value the domain should reject.
+
+== Single-column domains
+
+A single-column domain describes one value. Use it when columns in different tables represent the same concept and should share rules. This domain defines a numeric rating from 1 to 5, inclusive, and applies that check to the `reviews.rating` column.
 
 [source,sql]
 [subs="verbatim"]
 ----
 CREATE DOMAIN rating AS NUMBER
   CONSTRAINT rating_check CHECK (rating BETWEEN 1 AND 5);
+
 CREATE TABLE reviews (rating NUMBER DOMAIN rating);
 INSERT INTO reviews VALUES (4);
-SELECT rating AS accepted_rating FROM reviews;
 INSERT INTO reviews VALUES (7);
+SELECT rating AS accepted_rating FROM reviews;
 ----
 
 .Result
@@ -22,20 +29,31 @@ INSERT INTO reviews VALUES (7);
 [subs="verbatim"]
 ----
 -- The domain accepts 4 and its check constraint rejects 7.
+-- ORA-11534 names the domain and its RATING_CHECK constraint.
 SQL> CREATE DOMAIN rating AS NUMBER
-  2        CONSTRAINT rating_check CHECK (rating BETWEEN 1 AND 5);
+  2    CONSTRAINT rating_check CHECK (rating BETWEEN 1 AND 5);
 
 Domain RATING created.
 
-SQL>     CREATE TABLE reviews (rating NUMBER DOMAIN rating);
+SQL>
+SQL> CREATE TABLE reviews (rating NUMBER DOMAIN rating);
 
 Table REVIEWS created.
 
-SQL>     INSERT INTO reviews VALUES (4);
+SQL> INSERT INTO reviews VALUES (4);
 
 1 row inserted.
 
-SQL>     SELECT rating AS accepted_rating FROM reviews;
+SQL> INSERT INTO reviews VALUES (7);
+
+Error starting at line : 14
+In command -
+INSERT INTO reviews VALUES (7)
+Error report -
+ORA-11534: check constraint (GERALD.SYS_C0042802) involving column RATING
+due to domain constraint GERALD.RATING_CHECK of domain GERALD.RATING violated
+Help: https://docs.oracle.com/error-help/db/ora-11534/
+SQL> SELECT rating AS accepted_rating FROM reviews;
 
 ACCEPTED_RATING
 ---------------
@@ -43,22 +61,366 @@ ACCEPTED_RATING
 
 1 row selected.
 
-SQL>     INSERT INTO reviews VALUES (7);
+----
 
-Error starting at line : 13
+== Multi-column domains
+
+A multi-column domain applies rules to a group of columns. A check can refer to more than one component. The `DOMAIN` clause associates the table columns with the domain columns by position. Here `minimum_fee` maps to `low_price`, and `maximum_fee` maps to `high_price`.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE DOMAIN price_band AS (
+  low_price AS NUMBER NOT NULL,
+  high_price AS NUMBER NOT NULL
+)
+CONSTRAINT price_band_order CHECK (low_price <= high_price);
+
+CREATE TABLE price_limits (
+  minimum_fee NUMBER,
+  maximum_fee NUMBER,
+  DOMAIN price_band (minimum_fee, maximum_fee)
+);
+INSERT INTO price_limits VALUES (10, 25);
+INSERT INTO price_limits VALUES (30, 20);
+SELECT minimum_fee, maximum_fee FROM price_limits;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The table accepts the range 10 to 25. The range 30 to 20 violates the
+-- PRICE_BAND_ORDER rule, which compares both columns in the same row.
+SQL> CREATE DOMAIN price_band AS (
+  2    low_price AS NUMBER NOT NULL,
+  3    high_price AS NUMBER NOT NULL
+  4  )
+  5  CONSTRAINT price_band_order CHECK (low_price <= high_price);
+
+Domain PRICE_BAND created.
+
+SQL>
+SQL> CREATE TABLE price_limits (
+  2    minimum_fee NUMBER,
+  3    maximum_fee NUMBER,
+  4    DOMAIN price_band (minimum_fee, maximum_fee)
+  5  );
+
+Table PRICE_LIMITS created.
+
+SQL> INSERT INTO price_limits VALUES (10, 25);
+
+1 row inserted.
+
+SQL> INSERT INTO price_limits VALUES (30, 20);
+
+Error starting at line : 21
 In command -
-    INSERT INTO reviews VALUES (7)
+INSERT INTO price_limits VALUES (30, 20)
 Error report -
-ORA-11534: check constraint (DEMOUSER.SYS_C008993) involving column RATING due to domain constraint DEMOUSER.RATING_CHECK of domain DEMOUSER.RATING
-violated
+ORA-11534: check constraint (GERALD.SYS_C0042805) involving columns 
+MINIMUM_FEE, MAXIMUM_FEE due to domain constraint GERALD.PRICE_BAND_ORDER
+of domain GERALD.PRICE_BAND violated
 Help: https://docs.oracle.com/error-help/db/ora-11534/
+SQL> SELECT minimum_fee, maximum_fee FROM price_limits;
+
+MINIMUM_FEE MAXIMUM_FEE
+----------- -----------
+         10          25
+
+1 row selected.
+
+----
+
+== Enumeration domains
+
+An enumeration domain defines a fixed set of named values. It supplies a check for the allowed values and a display expression that maps values back to their names. Query the domain to see the mapping, or use a qualified member such as `shipping_priority.express` in SQL. This example uses a single numeric value for each name.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE DOMAIN shipping_priority AS ENUM (standard = 1, express = 2);
+
+SELECT enum_name, enum_value
+FROM shipping_priority
+ORDER BY enum_value;
+
+CREATE TABLE consignments (priority DOMAIN shipping_priority);
+INSERT INTO consignments VALUES (shipping_priority.express);
+INSERT INTO consignments VALUES (9);
+SELECT priority, DOMAIN_DISPLAY(priority) AS priority_name FROM consignments;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- EXPRESS is stored as 2. DOMAIN_DISPLAY shows the name associated with 2.
+-- The domain rejects 9 because it has no member with that value.
+SQL> CREATE DOMAIN shipping_priority AS ENUM (standard = 1, express = 2);
+
+Domain SHIPPING_PRIORITY created.
+
+SQL>
+SQL> SELECT enum_name, enum_value
+  2  FROM shipping_priority
+  3  ORDER BY enum_value;
+
+ENUM_NAME      ENUM_VALUE
+-------------- ----------
+STANDARD                1
+EXPRESS                 2
+
+2 rows selected.
+
+SQL>
+SQL> CREATE TABLE consignments (priority DOMAIN shipping_priority);
+
+Table CONSIGNMENTS created.
+
+SQL> INSERT INTO consignments VALUES (shipping_priority.express);
+
+1 row inserted.
+
+SQL> INSERT INTO consignments VALUES (9);
+
+Error starting at line : 17
+In command -
+INSERT INTO consignments VALUES (9)
+Error report -
+ORA-11534: check constraint (GERALD.SYS_C0042806) involving column
+PRIORITY due to domain constraint GERALD.SYS_DOMAIN_C0047 of domain
+GERALD.SHIPPING_PRIORITY violated
+Help: https://docs.oracle.com/error-help/db/ora-11534/
+SQL> SELECT priority, DOMAIN_DISPLAY(priority) AS priority_name FROM consignments;
+
+  PRIORITY PRIORITY_NAME
+---------- --------------
+         2 EXPRESS
+
+1 row selected.
+
+----
+
+== Flexible domains
+
+A flexible domain picks a subdomain for each row based on a discriminator. Define the subdomains first, then specify how to choose between them. The table's `USING` clause provides the discriminator column. Here `P` selects the percentage rules, and `F` selects the fixed-amount rules. A table check limits the discriminator to those two values.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE DOMAIN percent_discount AS NUMBER
+  CONSTRAINT percent_discount_check CHECK (percent_discount BETWEEN 0 AND 100);
+
+CREATE DOMAIN fixed_discount AS NUMBER
+  CONSTRAINT fixed_discount_check CHECK (fixed_discount >= 0);
+
+CREATE FLEXIBLE DOMAIN discount_rule (amount)
+CHOOSE DOMAIN USING (kind CHAR(1))
+FROM (
+  CASE kind
+    WHEN 'P' THEN percent_discount (amount)
+    WHEN 'F' THEN fixed_discount (amount)
+  END
+);
+
+CREATE TABLE offer_discounts (
+  discount_kind CHAR(1) NOT NULL CHECK (discount_kind IN ('P', 'F')),
+  discount_amount NUMBER,
+  DOMAIN discount_rule (discount_amount) USING (discount_kind)
+);
+INSERT INTO offer_discounts VALUES ('P', 25);
+INSERT INTO offer_discounts VALUES ('F', 120);
+INSERT INTO offer_discounts VALUES ('P', 120);
+SELECT discount_kind, discount_amount FROM offer_discounts ORDER BY discount_kind;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The fixed amount 120 is valid. The same number fails as a percentage
+-- because P selects the domain that limits percentages to 0 through 100.
+SQL> CREATE DOMAIN percent_discount AS NUMBER
+  2    CONSTRAINT percent_discount_check CHECK (percent_discount BETWEEN 0 AND 100);
+
+Domain PERCENT_DISCOUNT created.
+
+SQL>
+SQL> CREATE DOMAIN fixed_discount AS NUMBER
+  2    CONSTRAINT fixed_discount_check CHECK (fixed_discount >= 0);
+
+Domain FIXED_DISCOUNT created.
+
+SQL>
+SQL> CREATE FLEXIBLE DOMAIN discount_rule (amount)
+  2  CHOOSE DOMAIN USING (kind CHAR(1))
+  3  FROM (
+  4    CASE kind
+  5      WHEN 'P' THEN percent_discount (amount)
+  6      WHEN 'F' THEN fixed_discount (amount)
+  7    END
+  8  );
+
+Flexible DOMAIN created.
+
+SQL>
+SQL> CREATE TABLE offer_discounts (
+  2    discount_kind CHAR(1) NOT NULL CHECK (discount_kind IN ('P', 'F')),
+  3    discount_amount NUMBER,
+  4    DOMAIN discount_rule (discount_amount) USING (discount_kind)
+  5  );
+
+Table OFFER_DISCOUNTS created.
+
+SQL> INSERT INTO offer_discounts VALUES ('P', 25);
+
+1 row inserted.
+
+SQL> INSERT INTO offer_discounts VALUES ('F', 120);
+
+1 row inserted.
+
+SQL> INSERT INTO offer_discounts VALUES ('P', 120);
+
+Error starting at line : 31
+In command -
+INSERT INTO offer_discounts VALUES ('P', 120)
+Error report -
+ORA-11534: check constraint (GERALD.SYS_C0042808) involving columns DISCOUNT_KIND, DISCOUNT_AMOUNT due to domain constraint GERALD.SYS_DOMAIN_C0051 of
+domain GERALD.DISCOUNT_RULE violated
+Help: https://docs.oracle.com/error-help/db/ora-11534/
+SQL> SELECT discount_kind, discount_amount FROM offer_discounts ORDER BY discount_kind;
+
+DISCOUNT_KIND DISCOUNT_AMOUNT
+------------- ---------------
+F                         120
+P                          25
+
+2 rows selected.
+
+----
+
+== JSON Schema domains
+
+A JSON Schema domain associates a JSON column with a schema that describes the expected document structure. The schema here requires an object with an integer `shipmentId`. Table columns that use the domain share that definition.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE DOMAIN shipment_document AS JSON
+  VALIDATE USING '{
+    "type": "object",
+    "properties": {"shipmentId": {"type": "integer"}},
+    "required": ["shipmentId"]
+  }';
+
+CREATE TABLE shipment_requests (payload JSON DOMAIN shipment_document);
+INSERT INTO shipment_requests VALUES (JSON('{"shipmentId":42}'));
+INSERT INTO shipment_requests VALUES (JSON('{"shipmentId":"42"}'));
+SELECT JSON_VALUE(payload, '$.shipmentId' RETURNING NUMBER) AS shipment_id
+FROM shipment_requests;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Both inputs are syntactically valid JSON. The schema accepts numeric 42
+-- and rejects the string "42" because shipmentId must be an integer.
+SQL> CREATE DOMAIN shipment_document AS JSON
+  2    VALIDATE USING '{
+  3      "type": "object",
+  4      "properties": {"shipmentId": {"type": "integer"}},
+  5      "required": ["shipmentId"]
+  6    }';
+
+Domain SHIPMENT_DOCUMENT created.
+
+SQL>
+SQL> CREATE TABLE shipment_requests (payload JSON DOMAIN shipment_document);
+
+Table SHIPMENT_REQUESTS created.
+
+SQL> INSERT INTO shipment_requests VALUES (JSON('{"shipmentId":42}'));
+
+1 row inserted.
+
+SQL> INSERT INTO shipment_requests VALUES (JSON('{"shipmentId":"42"}'));
+
+Error starting at line : 18
+In command -
+INSERT INTO shipment_requests VALUES (JSON('{"shipmentId":"42"}'))
+Error at Command Line : 18 Column : 13
+Error report -
+SQL Error: ORA-40875: JSON schema validation error
+Help: https://docs.oracle.com/error-help/db/ora-40875/
+SQL> SELECT JSON_VALUE(payload, '$.shipmentId' RETURNING NUMBER) AS shipment_id
+  2  FROM shipment_requests;
+
+SHIPMENT_ID
+-----------
+         42
+
+1 row selected.
+
+----
+
+== Oracle-supplied domains
+
+Oracle AI Database 26ai also provides built-in domains for common values. Use a built-in domain directly in a column definition. In this example `EMAIL_D` supplies the type and the validation rule for `email_address`.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE contact_addresses (email_address email_d);
+INSERT INTO contact_addresses VALUES ('shipping@example.com');
+INSERT INTO contact_addresses VALUES ('not-an-email');
+SELECT email_address FROM contact_addresses;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- EMAIL_D accepts shipping@example.com and rejects not-an-email.
+-- The diagnostic identifies SYS.EMAIL_D as the domain that supplied the check.
+SQL> CREATE TABLE contact_addresses (email_address email_d);
+
+Table CONTACT_ADDRESSES created.
+
+SQL> INSERT INTO contact_addresses VALUES ('shipping@example.com');
+
+1 row inserted.
+
+SQL> INSERT INTO contact_addresses VALUES ('not-an-email');
+
+Error starting at line : 11
+In command -
+INSERT INTO contact_addresses VALUES ('not-an-email')
+Error report -
+ORA-11534: check constraint (GERALD.SYS_C0042812) involving column
+EMAIL_ADDRESS due to domain constraint SYS.SYS_DOMAIN_C0030 of
+domain SYS.EMAIL_D violated
+Help: https://docs.oracle.com/error-help/db/ora-11534/
+SQL> SELECT email_address FROM contact_addresses;
+
+EMAIL_ADDRESS
+--------------------------
+shipping@example.com
+
+1 row selected.
+
 ----
 
 == Benefits
 
-Define a business rule once and apply it consistently to columns that store the same kind of value.
+Define business rules once and apply them consistently. A single-column domain can standardize a value such as a rating, while a multi-column or flexible domain can validate a rule that depends on several values. Applications that exchange JSON can share a document schema with the database.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-domain.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/admin/managing-data-use-case-domains.html[Managing Data Use Case Domains]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-domain.html[CREATE DOMAIN reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/registering-application-data-usage-database.html[Application data usage and built-in domains]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

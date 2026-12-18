@@ -4,27 +4,175 @@
 
 [[feature_summary]]
 
-A session can assign a transaction priority. Configured wait targets let Oracle roll back a lower-priority blocker when a higher-priority transaction has waited long enough.
+A transaction can hold a row lock while it performs other work or waits for input. A second transaction that needs the same row must wait for the lock to be released. Priority Transactions lets Oracle automatically roll back a lower-priority blocker when a higher-priority waiter exceeds its configured wait target.
+
+== Prepare the order
+
+Open two separate SQLcl sessions connected to the same schema and set `AUTOCOMMIT OFF` in both. The database used for this run had `PRIORITY_TXNS_HIGH_WAIT_TARGET` set to 6 seconds. The demo requires `PRIORITY_TXNS_MODE = ROLLBACK`. In `TRACK` mode, Oracle tracks when a rollback would be triggered and leaves the blocking transaction in place.
+
+Run this setup once to create and commit the row both sessions will update.
 
 [source,sql]
 [subs="verbatim"]
 ----
--- Session 1
-ALTER SESSION SET TXN_PRIORITY = LOW;
-UPDATE sales_orders SET status = 'pending' WHERE order_id = 1;
+CREATE TABLE sales_orders (
+  order_id NUMBER PRIMARY KEY,
+  status   VARCHAR2(20) NOT NULL
+);
 
--- Session 2, after an administrator configures the relevant wait target
-ALTER SESSION SET TXN_PRIORITY = HIGH;
-UPDATE sales_orders SET status = 'ready' WHERE order_id = 1;
+INSERT INTO sales_orders (order_id, status) VALUES (1, 'new');
+COMMIT;
 ----
 
-NOTE: Showing the priority rollback requires two sessions and an administrator-configured wait target.
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Order 1 starts in the committed state new.
+SQL> CREATE TABLE sales_orders (
+  2    order_id NUMBER PRIMARY KEY,
+  3    status   VARCHAR2(20) NOT NULL
+  4  );
+
+Table SALES_ORDERS created.
+
+SQL>
+SQL> INSERT INTO sales_orders (order_id, status) VALUES (1, 'new');
+
+1 row inserted.
+
+SQL> COMMIT;
+
+Commit complete.
+----
+
+== Hold the row lock at LOW priority
+
+In Session 1, set `TXN_PRIORITY` before issuing the first update. Update order 1 to `pending` and leave the transaction open. The sleep keeps Session 1 open long enough to switch to Session 2. Run the Session 2 block while Session 1 is sleeping.
+
+[source,sql]
+[subs="verbatim"]
+----
+ALTER SESSION SET TXN_PRIORITY = LOW;
+UPDATE sales_orders SET status = 'pending' WHERE order_id = 1;
+SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+EXEC DBMS_SESSION.SLEEP(14);
+----
+
+== Request the same row at HIGH priority
+
+In Session 2, set `TXN_PRIORITY` to `HIGH` and update order 1 to `ready`. The update waits for the same row lock. After the wait target is reached, Oracle rolls back Session 1's transaction and Session 2 can complete its update. Commit in Session 2 and query the row.
+
+[source,sql]
+[subs="verbatim"]
+----
+ALTER SESSION SET TXN_PRIORITY = HIGH;
+SET TIMING ON
+UPDATE sales_orders SET status = 'ready' WHERE order_id = 1;
+SET TIMING OFF
+COMMIT;
+SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+----
+
+== Acknowledge the rollback in the LOW session
+
+Session 1 remains connected. In this run the interrupted sleep reported `ORA-63300` and `ORA-63302`. A subsequent query returned `ORA-63302` until Session 1 issued `ROLLBACK` to acknowledge the automatic rollback. After that, Session 1 could query the row and see the same committed status as Session 2.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+ROLLBACK;
+SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Session 1 (LOW). Change the order to pending and hold its row lock.
+SQL> ALTER SESSION SET TXN_PRIORITY = LOW;
+
+Session altered.
+
+SQL> UPDATE sales_orders SET status = 'pending' WHERE order_id = 1;
+
+1 row updated.
+
+SQL> SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+
+  ORDER_ID STATUS
+---------- --------------------
+         1 pending
+
+1 row selected.
+
+-- Session 2 (HIGH). Run this while Session 1 is holding the lock.
+-- The update returns after Oracle automatically rolls back Session 1.
+SQL> ALTER SESSION SET TXN_PRIORITY = HIGH;
+
+Session altered.
+
+SQL> SET TIMING ON
+SQL> UPDATE sales_orders SET status = 'ready' WHERE order_id = 1;
+
+1 row updated.
+
+Elapsed: 00:00:06.194
+SQL> SET TIMING OFF
+SQL> COMMIT;
+
+Commit complete.
+
+SQL> SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+
+  ORDER_ID STATUS
+---------- --------------------
+         1 ready
+
+1 row selected.
+
+-- Session 1 (LOW). Oracle interrupted the sleep and reported the rollback.
+-- The next SELECT shows that the session still needs to acknowledge it.
+SQL> EXEC DBMS_SESSION.SLEEP(14);
+BEGIN DBMS_SESSION.SLEEP(14); END;
+*
+ERROR at line 1:
+ORA-63302: Transaction must roll back
+ORA-63300: Transaction is automatically rolled back since it is blocking a higher priority transaction from another session.
+ORA-06512: at "SYS.DBMS_SESSION", line 438
+ORA-06512: at line 1
+Help: https://docs.oracle.com/error-help/db/ora-63302/
+
+SQL> SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+
+Error starting at line : 10 in command -
+SELECT order_id, status FROM sales_orders WHERE order_id = 1
+Error report -
+ORA-63302: Transaction must roll back
+Help: https://docs.oracle.com/error-help/db/ora-63302/
+
+-- Session 1 (LOW). Acknowledge the rollback, then read the committed status.
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> SELECT order_id, status FROM sales_orders WHERE order_id = 1;
+
+  ORDER_ID STATUS
+---------- --------------------
+         1 ready
+
+1 row selected.
+----
 
 == Benefits
 
-Reduce how long work with a defined priority can be delayed by a lower-priority transaction.
+A configured wait target limits how long a high-priority transaction can be blocked by a lower-priority holder of a row lock. The blocked update can continue once Oracle rolls back the blocker. Applications running lower-priority work can handle the rollback, acknowledge it, and decide whether to retry the transaction.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/admin/managing-transactions.html[Oracle documentation]
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/admin/managing-transactions.html[Administrator's Guide on Priority Transactions]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/TXN_PRIORITY.html[TXN_PRIORITY]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/PRIORITY_TXNS_MODE.html[PRIORITY_TXNS_MODE]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/PRIORITY_TXNS_HIGH_WAIT_TARGET.html[PRIORITY_TXNS_HIGH_WAIT_TARGET]

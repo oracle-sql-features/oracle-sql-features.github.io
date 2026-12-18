@@ -6,13 +6,34 @@
 
 SecureFiles options can configure a larger in-row storage limit, rename a LOB segment, and mark a LOB column for value-based query semantics.
 
+== Store more LOB data in the row
+
+`ENABLE STORAGE IN ROW 8000` lets Oracle store the contents of `payload` in the same row as `id` when the value and its control information fit within 8,000 bytes. Larger values go into a separate LOB segment, with a locator in the row. The default inline limit is 4,000 bytes. SecureFiles supports limits of 4,000, 8,000, 16,000, and 32,000 bytes.
+
+Storing small CLOBs inline can save I/O when a query reads the payload. It also makes the table rows larger, which can increase I/O for scans that only need columns such as `id`.
+
+== Rename the LOB segment
+
+A LOB segment is the database storage object that holds out-of-line LOB data. `ALTER TABLE lobs RENAME LOB (payload) lob_old TO lob_new` changes the name of that storage object. Queries still refer to `lobs.payload`, and `USER_LOBS.SEGMENT_NAME` shows `LOB_NEW`. A descriptive segment name makes it easier to identify which table and column own the space reported by storage tools.
+
+== Fetch a LOB by value
+
+`ALTER TABLE lobs MODIFY LOB (payload) QUERY AS VALUE` controls how a query fetches `payload`. With a supported client, `SELECT payload FROM lobs` returns a read-only temporary LOB that Oracle frees on the next fetch from the cursor. This suits applications that read each payload as they fetch it. An application that needs the content after fetching the next batch must read and save it first.
+
+The read-only behavior applies to the fetched value. SQL `INSERT` and `UPDATE` still work on the underlying column, and the inline storage limit applies independently.
+
+== Example
+
 [source,sql]
 [subs="verbatim"]
 ----
 CREATE TABLE lobs (id NUMBER, payload CLOB)
 LOB (payload) STORE AS SECUREFILE lob_old (ENABLE STORAGE IN ROW 8000);
+
 ALTER TABLE lobs RENAME LOB (payload) lob_old TO lob_new;
+
 ALTER TABLE lobs MODIFY LOB (payload) QUERY AS VALUE;
+
 SELECT column_name, segment_name FROM user_lobs
 WHERE table_name = 'LOBS';
 ----
@@ -21,29 +42,32 @@ WHERE table_name = 'LOBS';
 [source,sql]
 [subs="verbatim"]
 ----
--- The catalog reports the new segment name for PAYLOAD.
+-- Larger in-row storage limit (CREATE TABLE DDL).
+-- ENABLE STORAGE IN ROW 8000 sets the inline limit to 8,000 bytes.
 SQL> CREATE TABLE lobs (id NUMBER, payload CLOB)
   2      LOB (payload) STORE AS SECUREFILE lob_old (ENABLE STORAGE IN ROW 8000);
 
 Table LOBS created.
 
+-- Rename the LOB segment (ALTER TABLE DDL).
+-- The segment name changes from LOB_OLD to LOB_NEW.
 SQL>     ALTER TABLE lobs RENAME LOB (payload) lob_old TO lob_new;
 
 Table LOBS altered.
 
+-- Fetch the LOB by value (ALTER TABLE DDL).
+-- QUERY AS VALUE sets the default for queries that fetch PAYLOAD.
 SQL>     ALTER TABLE lobs MODIFY LOB (payload) QUERY AS VALUE;
 
 Table LOBS altered.
 
+-- The catalog reports the new segment name for PAYLOAD.
 SQL>     SELECT column_name, segment_name FROM user_lobs
   2      WHERE table_name = 'LOBS';
 
-COLUMN_NAME
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-SEGMENT_NAME
---------------------------------------------------------------------------------------------------------------------------------
-PAYLOAD
-LOB_NEW
+COLUMN_NAME    SEGMENT_NAME
+______________ _______________
+PAYLOAD        LOB_NEW
 
 
 1 row selected.
@@ -55,5 +79,7 @@ Control LOB layout and choose value-based retrieval for read-oriented data.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/ALTER-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adlob/creating-new-LOB-column.html[SecureFiles LOB storage parameters]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adlob/changes-oracle-database.html[SecureFiles enhancements including LOB segment renaming]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adlob/value-based-LOBs.html[Value LOBs]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

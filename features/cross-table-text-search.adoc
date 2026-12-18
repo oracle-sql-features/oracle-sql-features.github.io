@@ -12,16 +12,66 @@
 CREATE TABLE search_articles (id NUMBER PRIMARY KEY, title VARCHAR2(80));
 CREATE TABLE search_labels (id NUMBER PRIMARY KEY, label VARCHAR2(80));
 BEGIN
-  DBMS_SEARCH.CREATE_INDEX('SEARCH_IDX');
-  DBMS_SEARCH.ADD_SOURCE('SEARCH_IDX', 'SEARCH_ARTICLES');
-  DBMS_SEARCH.ADD_SOURCE('SEARCH_IDX', 'SEARCH_LABELS');
+  DBMS_SEARCH.CREATE_INDEX('ARTICLE_LABEL_SEARCH');
+  DBMS_SEARCH.ADD_SOURCE('ARTICLE_LABEL_SEARCH', 'SEARCH_ARTICLES');
+  DBMS_SEARCH.ADD_SOURCE('ARTICLE_LABEL_SEARCH', 'SEARCH_LABELS');
 END;
 /
 SELECT index_name FROM user_indexes
-WHERE table_name = 'SEARCH_IDX' AND index_type = 'DOMAIN';
+WHERE table_name = 'ARTICLE_LABEL_SEARCH' AND index_type = 'DOMAIN';
+
+SELECT src_name
+FROM user_dbms_search_index_sources
+WHERE idx_name = 'ARTICLE_LABEL_SEARCH'
+ORDER BY src_name;
 ----
 
-NOTE: This example needs enough tablespace quota to build the Oracle Text index. The test schema encountered ORA-01536.
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first query confirms that ARTICLE_LABEL_SEARCH is a domain index.
+-- The second lists the two source tables registered with that same index.
+SQL> CREATE TABLE search_articles (id NUMBER PRIMARY KEY, title VARCHAR2(80));
+
+Table SEARCH_ARTICLES created.
+
+SQL> CREATE TABLE search_labels (id NUMBER PRIMARY KEY, label VARCHAR2(80));
+
+Table SEARCH_LABELS created.
+
+SQL> BEGIN
+  2    DBMS_SEARCH.CREATE_INDEX('ARTICLE_LABEL_SEARCH');
+  3    DBMS_SEARCH.ADD_SOURCE('ARTICLE_LABEL_SEARCH', 'SEARCH_ARTICLES');
+  4    DBMS_SEARCH.ADD_SOURCE('ARTICLE_LABEL_SEARCH', 'SEARCH_LABELS');
+  5  END;
+  6  /
+
+PL/SQL procedure successfully completed.
+
+SQL> SELECT index_name FROM user_indexes
+  2  WHERE table_name = 'ARTICLE_LABEL_SEARCH' AND index_type = 'DOMAIN';
+
+INDEX_NAME
+------------------------------
+ARTICLE_LABEL_SEARCH
+
+1 row selected.
+
+
+SQL> SELECT src_name
+  2  FROM user_dbms_search_index_sources
+  3  WHERE idx_name = 'ARTICLE_LABEL_SEARCH'
+  4  ORDER BY src_name;
+
+SRC_NAME
+------------------------------
+SEARCH_ARTICLES
+SEARCH_LABELS
+
+2 rows selected.
+
+----
 
 == Benefits
 

@@ -6,6 +6,34 @@
 
 Approximate nearest-neighbor queries can use a vector index. Oracle supports in-memory neighbor graphs and neighbor partitions, with a distance metric specified for the index.
 
+== HNSW uses an in-memory graph
+
+HNSW stands for _Hierarchical Navigable Small World_. It connects nearby vectors in a layered graph. A search starts in an upper layer with relatively few nodes, follows links toward the query vector, then moves down to denser layers to look for better matches. Oracle creates this index with `ORGANIZATION INMEMORY NEIGHBOR GRAPH` and keeps the graph in the database's vector memory pool.
+
+Consider HNSW when search latency is important or the application runs many searches, and you can budget enough memory for the graph. The graph takes time to build. Keeping more links between nodes can improve recall, but requires more memory. At search time, exploring more candidate nodes can improve recall at the cost of more work per query.
+
+== IVF searches nearby groups of vectors
+
+IVF stands for _Inverted File Flat_. During index creation, Oracle groups the vectors into clusters around representative vectors called _centroids_. At query time, Oracle finds the closest centroids and compares the query vector with the vectors in those groups. It can miss a good match when that vector belongs to a group the search did not visit. Oracle creates this index with `ORGANIZATION NEIGHBOR PARTITIONS`.
+
+Consider IVF for a large collection or when the memory required for an HNSW graph is too high. It generally needs less memory than HNSW. Search time depends on how many groups Oracle probes and how many vectors they contain. Probing more groups can improve recall, but increases the work per search.
+
+== Size the Vector Pool
+
+The _Vector Pool_ is a dedicated area of the System Global Area (SGA). HNSW needs enough space in this pool for its in-memory graph and associated metadata. IVF stores its partitions in database segments and can use the Vector Pool to cache centroids, speeding up index creation and maintenance.
+
+On a self-managed database, `VECTOR_MEMORY_SIZE` controls the pool size at the CDB level and the allowed usage at the PDB level. Check the setting with `SHOW PARAMETER vector_memory_size` in SQLcl and inspect allocations in `V$VECTOR_MEMORY_POOL` with the appropriate database privileges. On supported releases, starting the CDB with `VECTOR_MEMORY_SIZE = 1` and a positive `SGA_TARGET` enables automatic growth for HNSW indexes. Autonomous Database Serverless manages the pool automatically.
+
+== Trade recall for speed
+
+An exact search determines the closest matches across all eligible rows. An approximate search examines a subset of candidates chosen by the index. This can lower latency, but some of the true nearest neighbors may be missed. The usual measure for this trade-off is _recall at k_. For example, if the approximate results contain nine of the exact top ten matches, recall at 10 is 90%.
+
+With `FETCH APPROX`, you can request a target such as `WITH TARGET ACCURACY 95`. A higher target generally causes Oracle to examine more candidates for HNSW or probe more groups for IVF. The target guides the search effort. Measure actual recall by comparing results with an exact query using the same filters and distance metric, and measure latency on representative data. Exact search can also be practical when a relational filter leaves very few candidates.
+
+== Example using IVF
+
+The index and the query both specify cosine distance. The two-row example shows the syntax. Use an execution plan to verify index use and a representative dataset to measure speed and recall.
+
 [source,sql]
 [subs="verbatim"]
 ----
@@ -63,5 +91,8 @@ Trade search latency and resource use against the target recall required by the 
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-vector-index.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-vector-index.html[CREATE VECTOR INDEX in the SQL Language Reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/guidelines-using-vector-indexes.html[Guidelines for using vector indexes]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/size-vector-pool.html[Sizing and monitoring the Vector Pool]
+* link:https://docs.oracle.com/en/database/oracle/vector-sdk/vcapi/concepts/indexes.html[Choosing between IVF and HNSW]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

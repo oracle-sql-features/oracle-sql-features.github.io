@@ -4,7 +4,13 @@
 
 [[feature_summary]]
 
-Oracle expanded several diagnostics to identify the failing object, expression, or connection detail. `ERROR_MESSAGE_DETAILS` controls additional details for supported errors.
+Oracle expanded several SQL diagnostics to identify the failing object, expression, or value. For supported errors, `ERROR_MESSAGE_DETAILS` controls whether Oracle adds a separate error to the stack with more information about the data. SQLcl displays that detail below the primary error.
+
+The examples below deliberately fail. Run the duplicate-key example before the precision example so the table and its initial row exist.
+
+== Invalid number conversion
+
+Convert a string that contains a nonnumeric character. SQLcl displays the main error and the additional detail beneath it.
 
 [source,sql]
 [subs="verbatim"]
@@ -16,24 +22,165 @@ SELECT TO_NUMBER('abc') AS converted FROM dual;
 [source,sql]
 [subs="verbatim"]
 ----
--- The conversion fails and the diagnostic identifies the input that cannot be converted to a number.
+-- ORA-01722 points to the character 'a'. The stacked ORA-03302 gives the
+-- complete offending string, abc, so a failed value can be traced to its source.
 SQL> SELECT TO_NUMBER('abc') AS converted FROM dual;
 
-Error starting at line : 8
+Error starting at line : 4
 In command -
 SELECT TO_NUMBER('abc') AS converted FROM dual
-Error at Command Line : 8 Column : 18
+Error at Command Line : 4 Column : 18
 Error report -
 SQL Error: ORA-01722: unable to convert string value containing 'a' to a number:
 ORA-03302: (ORA-01722 details) invalid string value: abc
 Help: https://docs.oracle.com/error-help/db/ora-01722/
 ----
 
+== Duplicate primary key
+
+Create a rate table keyed by region and service level, then attempt to insert a second rate for the same key.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE delivery_rates (
+  region VARCHAR2(10),
+  service_level VARCHAR2(10),
+  fee NUMBER(5,2),
+  CONSTRAINT delivery_rates_pk PRIMARY KEY (region, service_level)
+);
+
+INSERT INTO delivery_rates VALUES ('EU', 'STANDARD', 12.50);
+INSERT INTO delivery_rates VALUES ('EU', 'STANDARD', 15.00);
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Changing the fee leaves the primary key unchanged. ORA-00001 names the
+-- constraint, table, and key columns. ORA-03301 shows the actual duplicate
+-- values, REGION = EU and SERVICE_LEVEL = STANDARD.
+SQL> CREATE TABLE delivery_rates (
+  2    region VARCHAR2(10),
+  3    service_level VARCHAR2(10),
+  4    fee NUMBER(5,2),
+  5    CONSTRAINT delivery_rates_pk PRIMARY KEY (region, service_level)
+  6  );
+
+Table DELIVERY_RATES created.
+
+SQL>
+SQL> INSERT INTO delivery_rates VALUES ('EU', 'STANDARD', 12.50);
+
+1 row inserted.
+
+SQL> INSERT INTO delivery_rates VALUES ('EU', 'STANDARD', 15.00);
+
+Error starting at line : 12
+In command -
+INSERT INTO delivery_rates VALUES ('EU', 'STANDARD', 15.00)
+Error report -
+ORA-00001: unique constraint (gerald.DELIVERY_RATES_PK) violated on table gerald.DELIVERY_RATES columns (REGION, SERVICE_LEVEL)
+ORA-03301: (ORA-00001 details) row with column values (REGION:'EU', SERVICE_LEVEL:'STANDARD') already exists
+Help: https://docs.oracle.com/error-help/db/ora-00001/
+----
+
+== Value exceeds column precision
+
+Using the table and row from the duplicate-key example, try to set `fee` to `1000`. The column is `NUMBER(5,2)`, which allows three digits before the decimal point.
+
+[source,sql]
+[subs="verbatim"]
+----
+UPDATE delivery_rates
+SET fee = 1000
+WHERE region = 'EU' AND service_level = 'STANDARD';
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- ORA-01438 shows the rejected value, 1000, and the declared precision
+-- and scale, (5, 2). The column name is blank in this capture. SQLcl's
+-- command position and the SET clause identify the assignment to FEE.
+SQL> UPDATE delivery_rates
+  2  SET fee = 1000
+  3  WHERE region = 'EU' AND service_level = 'STANDARD';
+
+Error starting at line : 4
+In command -
+UPDATE delivery_rates
+SET fee = 1000
+WHERE region = 'EU' AND service_level = 'STANDARD'
+Error at Command Line : 5 Column : 11
+Error report -
+SQL Error: ORA-01438: value 1000 greater than specified precision (5, 2) for column
+Help: https://docs.oracle.com/error-help/db/ora-01438/
+----
+
+== Missing table or view
+
+This query uses the singular `DELIVERY_RATE` in place of `DELIVERY_RATES`.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT fee FROM gerald.delivery_rate;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The error names gerald.DELIVERY_RATE, the exact object Oracle tried to
+-- resolve. Here it reveals a typo. The same code can also signal missing
+-- access to an existing object, so check the name and grants when diagnosing it.
+SQL> SELECT fee FROM gerald.delivery_rate;
+
+Error starting at line : 4
+In command -
+SELECT fee FROM gerald.delivery_rate
+Error at Command Line : 4 Column : 26
+Error report -
+SQL Error: ORA-00942: table or view "gerald"."DELIVERY_RATE" does not exist
+Help: https://docs.oracle.com/error-help/db/ora-00942/
+----
+
+== Unexpected token in a SQL statement
+
+This query uses `LIMIT 1` where an Oracle query can use `FETCH FIRST 1 ROW ONLY`.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT 1 FROM dual LIMIT 1;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- ORA-03047 identifies the unexpected number and quotes the SQL that comes
+-- before it. The message pinpoints the trailing 1 after LIMIT.
+SQL> SELECT 1 FROM dual LIMIT 1;
+
+Error starting at line : 4
+In command -
+SELECT 1 FROM dual LIMIT 1
+Error at Command Line : 4 Column : 26
+Error report -
+SQL Error: ORA-03047: number '1' is not syntactically valid following 'SELECT 1 FROM dual LIMIT '
+Help: https://docs.oracle.com/error-help/db/ora-03047/
+----
+
 == Benefits
 
-Debug failed statements with more context about the value or expression that Oracle could not process.
+A constraint name, offending value, or parser location gives you a concrete place to start debugging. Application code that records only the primary error can miss the detail on the rest of the error stack.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ERROR_MESSAGE_DETAILS.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ERROR_MESSAGE_DETAILS.html[ERROR_MESSAGE_DETAILS reference]
+* link:https://docs.oracle.com/en/error-help/db/[Oracle Database Error Help]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

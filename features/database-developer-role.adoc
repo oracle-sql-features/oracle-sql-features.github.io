@@ -6,6 +6,91 @@
 
 `DB_DEVELOPER_ROLE` bundles privileges for common application development tasks.
 
+== Roles and privileges
+
+The following inventory was verified on Oracle Database 23.26.4.1.0. Grants can vary by release and database configuration. Each table identifies the role that receives the grant.
+
+=== Role grants
+
+[cols="1,1",options="header"]
+|===
+|Grantee |Granted role
+
+|`DB_DEVELOPER_ROLE` |`CTXAPP`
+|`DB_DEVELOPER_ROLE` |`RESOURCE`
+|`RESOURCE` |`SODA_APP`
+|===
+
+`DB_DEVELOPER_ROLE` inherits `SODA_APP` through `RESOURCE`.
+
+=== System privileges
+
+[cols="1,4",options="header"]
+|===
+|Granted to |Privileges
+
+|`DB_DEVELOPER_ROLE`
+|`CREATE ASSERTION`, `CREATE CUBE`, `CREATE CUBE BUILD PROCESS`, `CREATE CUBE DIMENSION`, `CREATE DIMENSION`, `CREATE DOMAIN`, `CREATE JOB`, `CREATE MINING MODEL`, `CREATE MLE`, `CREATE SESSION`, `DEBUG CONNECT SESSION`, `EXECUTE DYNAMIC MLE`, `FORCE TRANSACTION`, `ON COMMIT REFRESH`
+
+|`CTXAPP`
+|`CREATE SEQUENCE`
+
+|`RESOURCE`
+|`CREATE ANALYTIC VIEW`, `CREATE ATTRIBUTE DIMENSION`, `CREATE CLUSTER`, `CREATE HIERARCHY`, `CREATE INDEXTYPE`, `CREATE MATERIALIZED VIEW`, `CREATE OPERATOR`, `CREATE PROCEDURE`, `CREATE PROPERTY GRAPH`, `CREATE SEQUENCE`, `CREATE SYNONYM`, `CREATE TABLE`, `CREATE TRIGGER`, `CREATE TYPE`, `CREATE VIEW`
+
+|`SODA_APP`
+|None.
+|===
+
+There are 30 system privilege grants covering 29 distinct privileges. `CREATE SEQUENCE` is granted to both `CTXAPP` and `RESOURCE`.
+
+=== Object privileges
+
+[cols="1,1,3",options="header"]
+|===
+|Granted to |Privileges |Objects
+
+|`DB_DEVELOPER_ROLE`
+|`SELECT`
+|`SYS.DBA_PENDING_TRANSACTIONS`
+
+|`DB_DEVELOPER_ROLE`
+|`EXECUTE`
+|`SYS.DBMS_REDACT`, `SYS.DBMS_RLS`, `SYS.JAVASCRIPT`
+
+|`DB_DEVELOPER_ROLE`
+|`READ`
+|`SYS.V_$PARAMETER`, `SYS.V_$STATNAME`
+
+|`CTXAPP`
+|`EXECUTE`
+|`CTXSYS.CTX_ANL`, `CTXSYS.CTX_DDL`, `CTXSYS.CTX_ENTITY`, `CTXSYS.CTX_OUTPUT`, `CTXSYS.CTX_THES`, `CTXSYS.CTX_ULEXER`, `CTXSYS.DRIENTL`, `CTXSYS.DRITHSL`
+
+|`CTXAPP`
+|`DELETE`, `INSERT`, `SELECT`, `UPDATE`
+|`CTXSYS.DR$DICTIONARY`
+
+|`CTXAPP`
+|`INSERT`
+|`CTXSYS.DR$THS`, `CTXSYS.DR$THS_BT`, `CTXSYS.DR$THS_FPHRASE`
+
+|`CTXAPP`
+|`INSERT`, `UPDATE`
+|`CTXSYS.DR$THS_PHRASE`
+
+|`SODA_APP`
+|`EXECUTE`
+|`XDB.DBMS_SODA_ADMIN`, `XDB.DBMS_SODA_USER_ADMIN`
+
+|`SODA_APP`
+|`READ`
+|`XDB.JSON$USER_COLLECTION_METADATA`
+|===
+
+The role hierarchy has 26 object privilege grants. `RESOURCE` has no direct object grants and inherits the grants made to `SODA_APP`. The inventory found no schema-level, column-level, host ACL, or wallet ACL grants. The listed grants carry no `ADMIN OPTION`, `DELEGATE OPTION`, or `GRANT OPTION`.
+
+== Grant and verify the role
+
 [source,sql]
 [subs="verbatim"]
 ----
@@ -26,4 +111,5 @@ Provision the standard development capabilities with a single named role and man
 == Further information
 
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/configuring-privilege-and-role-authorization.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/user-privilege-and-role-data-dictionary-views.html[Privilege and role data dictionary views]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

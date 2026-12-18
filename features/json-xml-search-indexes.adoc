@@ -11,8 +11,11 @@ The database supports `CREATE SEARCH INDEX` for both JSON and XML columns. Trans
 ----
 CREATE TABLE documents (xdata XMLTYPE, jdata JSON)
   XMLTYPE xdata STORE AS TRANSPORTABLE BINARY XML;
+
 CREATE SEARCH INDEX xml_search ON documents(xdata);
+
 CREATE SEARCH INDEX json_search ON documents(jdata);
+
 SELECT index_name, index_type FROM user_indexes
 WHERE index_name IN ('XML_SEARCH', 'JSON_SEARCH')
 ORDER BY index_name;
@@ -22,6 +25,15 @@ ORDER BY index_name;
 [source,sql]
 [subs="verbatim"]
 ----
+-- STORE AS TRANSPORTABLE BINARY XML tells Oracle how to store the xdata column.
+-- The column is still XMLTYPE, so you can query it with XMLTABLE, XMLQUERY, and
+-- XMLEXISTS. The clause applies only to xdata
+-- Transportable means the binary representation carries the token information needed
+-- to decode it. For example, Oracle can encode an XML element name as a token. Older
+-- Binary XML storage looks up that token in a central table in the source database.
+-- Transportable Binary XML (TBX) stores the mapping alongside the encoded XML, so
+-- a destination Oracle database can decode the value using the information that travels
+-- with it.
 -- The dictionary shows the indexes created on the two document types.
 SQL> CREATE TABLE documents (xdata XMLTYPE, jdata JSON)
   2        XMLTYPE xdata STORE AS TRANSPORTABLE BINARY XML;

@@ -4,95 +4,194 @@
 
 [[feature_summary]]
 
-The SQL Analysis Report in `DBMS_XPLAN` can identify potentially expensive constructs and suggest changes. It accompanies the plan when the optimizer reports findings.
+The SQL Analysis Report in `DBMS_XPLAN` flags SQL constructs that may add unnecessary work. Its findings identify the relevant plan operation or query block, so you can connect the advice to the SQL that produced it. The following example features 3 of them:
+
+- union where a union all might suffice
+- index not used
+- cartesian product
+
+== Set up the example
+
+The example uses `sales` and `products`.
 
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE TABLE analysis_orders AS
-  SELECT LEVEL AS quantity FROM dual CONNECT BY LEVEL <= 10;
-CREATE TABLE analysis_products AS
-  SELECT LEVEL AS id FROM dual CONNECT BY LEVEL <= 10;
-EXPLAIN PLAN SET STATEMENT_ID = 'ANALYSIS' FOR
-  SELECT SUM(o.quantity)
-  FROM analysis_orders o, analysis_products p
-  WHERE p.id > 1;
-SELECT plan_table_output
-FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANALYSIS', 'TYPICAL'));
+CREATE TABLE sales (
+  sale_id       NUMBER PRIMARY KEY,
+  prod_id       NUMBER NOT NULL,
+  sale_date     DATE NOT NULL,
+  quantity_sold NUMBER NOT NULL
+);
+
+CREATE TABLE products (
+  prod_id          NUMBER PRIMARY KEY,
+  prod_category    VARCHAR2(10) NOT NULL,
+  prod_subcategory VARCHAR2(20) NOT NULL
+);
+
+CREATE INDEX i_sales$tim_idx ON SALES (sale_date);
+
+INSERT INTO products VALUES
+  (1, '1', 'shirts'),
+  (2, '2', 'abc');
+
+INSERT INTO sales VALUES
+  (1, 1, DATE '2026-12-18', 150),
+  (2, 1, DATE '2026-12-17', 20),
+  (3, 2, DATE '2026-12-16', 120);
+COMMIT;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The plan and SQL Analysis Report identify the Cartesian product caused by the missing join
--- condition.
-SQL> CREATE TABLE analysis_orders AS
-  2        SELECT LEVEL AS quantity FROM dual CONNECT BY LEVEL <= 10;
+-- Create the two tables used in the join and add a few sample rows.
+SQL> CREATE TABLE sales (
+  2    sale_id       NUMBER PRIMARY KEY,
+  3    prod_id       NUMBER NOT NULL,
+  4    sale_date     DATE NOT NULL,
+  5    quantity_sold NUMBER NOT NULL
+  6* );
 
-Table ANALYSIS_ORDERS created.
+Table SALES created.
 
-SQL>     CREATE TABLE analysis_products AS
-  2        SELECT LEVEL AS id FROM dual CONNECT BY LEVEL <= 10;
+SQL> CREATE TABLE products (
+  2    prod_id          NUMBER PRIMARY KEY,
+  3    prod_category    VARCHAR2(10) NOT NULL,
+  4    prod_subcategory VARCHAR2(20) NOT NULL
+  5* );
 
-Table ANALYSIS_PRODUCTS created.
+Table PRODUCTS created.
 
-SQL>     EXPLAIN PLAN SET STATEMENT_ID = 'ANALYSIS' FOR
-  2        SELECT SUM(o.quantity)
-  3        FROM analysis_orders o, analysis_products p
-  4        WHERE p.id > 1;
+SQL> CREATE INDEX i_sales$tim_idx ON SALES (sale_date);
+
+Index I_SALES$TIM_IDX created.
+
+SQL> INSERT INTO products VALUES (1, '1', 'shirts'), (2, '2', 'abc');
+
+2 rows inserted.
+
+SQL> INSERT INTO sales VALUES (1, 1, DATE '2026-12-18', 150), (2, 1, DATE '2026-12-17', 20), (3, 2, DATE '2026-12-16', 120);
+
+3 rows inserted.
+
+SQL> commit;
+
+Commit complete.
+----
+
+== Run the query and explain the plan
+
+`EXPLAIN PLAN` records the optimizer's estimated plan. Run `DBMS_XPLAN.DISPLAY` in the same session to see the plan and the analysis report. 
+
+[source,sql]
+[subs="verbatim"]
+----
+EXPLAIN PLAN FOR
+SELECT s.*
+FROM sales s, products p
+WHERE s.prod_id = p.prod_id
+      AND p.prod_category = 1
+      AND p.prod_subcategory != 'abc'
+      AND TRUNC(s.sale_date) = TRUNC(SYSDATE)
+UNION
+SELECT s.*
+FROM sales s, products p, customers c
+WHERE s.prod_id = p.prod_id
+      AND s.quantity_sold > 100;
+
+SELECT plan_table_output
+FROM TABLE(DBMS_XPLAN.DISPLAY(format => 'TYPICAL'));
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> EXPLAIN PLAN FOR
+  2  SELECT s.*
+  3  FROM sales s, products p
+  4  WHERE s.prod_id = p.prod_id
+  5        AND p.prod_category = 1
+  6        AND p.prod_subcategory != 'abc'
+  7        AND TRUNC(s.sale_date) = TRUNC(SYSDATE)
+  8  UNION
+  9  SELECT s.*
+ 10  FROM sales s, products p, customers c
+ 11  WHERE s.prod_id = p.prod_id
+ 12*       AND s.quantity_sold > 100;
 
 Explained.
 
-SQL>     SELECT plan_table_output
-  2      FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANALYSIS', 'TYPICAL'));
+SQL> SELECT plan_table_output
+  2* FROM TABLE(DBMS_XPLAN.DISPLAY(format => 'TYPICAL'));
 
 PLAN_TABLE_OUTPUT
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-Plan hash value: 4104296174
+__________________________________________________________________________________________________
+Plan hash value: 3008704815
 
-----------------------------------------------------------------------------------------------------------
-| Id  | Operation              | Name                   | Rows  | Bytes | Cost (%CPU)| Time     | Inst   |
-----------------------------------------------------------------------------------------------------------
-|   0 | SELECT STATEMENT REMOTE|                        |     1 |     6 |    15   (0)| 00:00:01 |        |
-|   1 |  SORT AGGREGATE        |                        |     1 |     6 |            |          |        |
-|   2 |   MERGE JOIN CARTESIAN |                        |    90 |   540 |    15   (0)| 00:00:01 |        |
-|*  3 |    TABLE ACCESS FULL   | ANALYSIS_PRODUCTS      |     9 |    27 |     3   (0)| 00:00:01 | FREEP~ |
-|   4 |    BUFFER SORT         |                        |    10 |    30 |    12   (0)| 00:00:01 |        |
-|   5 |     TABLE ACCESS FULL  | ANALYSIS_ORDERS        |    10 |    30 |     1   (0)| 00:00:01 | FREEP~ |
-
-PLAN_TABLE_OUTPUT
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-----------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------
+| Id  | Operation                      | Name         | Rows  | Bytes | Cost (%CPU)| Time     |
+-----------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT               |              |     3 |   202 |     9  (12)| 00:00:01 |
+|   1 |  SORT UNIQUE                   |              |     3 |   202 |     9  (12)| 00:00:01 |
+|   2 |   UNION-ALL                    |              |     3 |   202 |     9  (12)| 00:00:01 |
+|   3 |    NESTED LOOPS SEMI           |              |     1 |    80 |     4   (0)| 00:00:01 |
+|*  4 |     TABLE ACCESS STORAGE FULL  | SALES        |     1 |    48 |     3   (0)| 00:00:01 |
+|*  5 |     TABLE ACCESS BY INDEX ROWID| PRODUCTS     |     1 |    32 |     1   (0)| 00:00:01 |
+|*  6 |      INDEX UNIQUE SCAN         | SYS_C0042856 |     1 |       |     0   (0)| 00:00:01 |
+|   7 |    NESTED LOOPS SEMI           |              |     2 |   122 |     4   (0)| 00:00:01 |
+|   8 |     MERGE JOIN CARTESIAN       |              |     2 |    96 |     4   (0)| 00:00:01 |
+|   9 |      INDEX FULL SCAN           | SYS_C0042827 |     1 |       |     1   (0)| 00:00:01 |
+|  10 |      BUFFER SORT               |              |     2 |    96 |     3   (0)| 00:00:01 |
+|* 11 |       TABLE ACCESS STORAGE FULL| SALES        |     2 |    96 |     3   (0)| 00:00:01 |
+|* 12 |     INDEX UNIQUE SCAN          | SYS_C0042856 |     1 |    13 |     0   (0)| 00:00:01 |
+-----------------------------------------------------------------------------------------------
 
 Predicate Information (identified by operation id):
 ---------------------------------------------------
 
-   3 - filter("P"."ID">1)
+   4 - storage(TRUNC(INTERNAL_FUNCTION("S"."SALE_DATE"))=TRUNC(SYSDATE@!))
+       filter(TRUNC(INTERNAL_FUNCTION("S"."SALE_DATE"))=TRUNC(SYSDATE@!))
+   5 - filter("P"."PROD_SUBCATEGORY"<>'abc' AND TO_NUMBER("P"."PROD_CATEGORY")=1)
+   6 - access("S"."PROD_ID"="P"."PROD_ID")
+  11 - storage("S"."QUANTITY_SOLD">100)
+       filter("S"."QUANTITY_SOLD">100)
+  12 - access("S"."PROD_ID"="P"."PROD_ID")
 
 Note
 -----
-   - fully remote statement
+   - dynamic statistics used: dynamic sampling (level=2)
 
-
-PLAN_TABLE_OUTPUT
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
 SQL Analysis Report (identified by operation id/Query Block Name/Object Alias):
 -------------------------------------------------------------------------------
 
-   1 -  SEL$1
+   1 -  SET$1
+           -  The query block contains UNION which may be expensive.
+              Consider using UNION ALL if duplicates are allowed or
+              uniqueness is guaranteed.
+
+   4 -  SEL$1 / "S"@"SEL$1"
+           -  The following columns have predicates which preclude their
+              use as keys in index range scan. Consider rewriting the
+              predicates.
+                "SALE_DATE"
+
+   7 -  SEL$2
            -  The query block has 1 cartesian product which may be
               expensive. Consider adding join conditions or removing the
               disconnected tables or views.
 
-29 rows selected.
+53 rows selected.
 ----
+
 
 == Benefits
 
-Find queries worth investigating for unnecessary duplicate elimination, conversions, and join issues.
+The report ties join, duplicate-elimination, and index-access issues to the query blocks that caused them. Rerunning the plan after a targeted rewrite shows which access path the optimizer now estimates to be cheaper.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/tgsql/influencing-the-optimizer.html[Oracle documentation]
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/tgsql/influencing-the-optimizer.html[SQL Tuning Guide on the SQL Analysis Report]

@@ -10,8 +10,11 @@ The partitioned row-limiting clause can return the first N rows within each grou
 [subs="verbatim"]
 ----
 WITH scores(team, points) AS (
-  SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual UNION ALL
-  SELECT 'B', 8 FROM dual UNION ALL SELECT 'B', 5 FROM dual
+  values
+    ('A', 9),
+    ('A', 7),
+    ('B', 8),
+    ('B', 5)
 )
 SELECT team, points FROM scores
 ORDER BY team, points DESC
@@ -24,17 +27,20 @@ FETCH FIRST 2 PARTITION BY team, 1 ROW ONLY;
 ----
 -- The query returns the highest score for each of the two teams.
 SQL> WITH scores(team, points) AS (
-  2        SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual UNION ALL
-  3        SELECT 'B', 8 FROM dual UNION ALL SELECT 'B', 5 FROM dual
-  4      )
-  5      SELECT team, points FROM scores
-  6      ORDER BY team, points DESC
-  7      FETCH FIRST 2 PARTITION BY team, 1 ROW ONLY;
+  2    values
+  3      ('A', 9),
+  4      ('A', 7),
+  5      ('B', 8),
+  6      ('B', 5)
+  7  )
+  8  SELECT team, points FROM scores
+  9  ORDER BY team, points DESC
+ 10* FETCH FIRST 2 PARTITION BY team, 1 ROW ONLY;
 
-T     POINTS
-- ----------
-A          9
-B          8
+TEAM       POINTS
+_______ _________
+A               9
+B               8
 
 2 rows selected.
 ----
