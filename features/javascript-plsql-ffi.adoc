@@ -4,56 +4,52 @@
 
 [[feature_summary]]
 
-An MLE JavaScript function can use `mle-js-plsql-ffi` to resolve and call a PL/SQL package.
+An MLE JavaScript function can use `mle-js-plsql-ffi` or the global scope's `plsffi` object to resolve and call a PL/SQL package. This example calls `APEX_MARKDOWN.TO_HTML` to convert Markdown to HTML. It requires Oracle APEX and access to the `APEX_MARKDOWN` package.
+
+The JavaScript function passes the input as the named parameter `p_markdown` and returns the package's HTML result as a `CLOB`.
 
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE FUNCTION js_lower(input_text VARCHAR2) RETURN VARCHAR2
+CREATE FUNCTION js_markdown_to_html(markdown CLOB) RETURN CLOB
 AS MLE LANGUAGE JAVASCRIPT {{
-  const { resolvePackage } = await import('mle-js-plsql-ffi');
-  const output = resolvePackage('dbms_output');
-  output.put_line(INPUT_TEXT);
-  return INPUT_TEXT.toLowerCase();
+  const apexMarkdown = plsffi.resolvePackage('apex_markdown');
+  return apexMarkdown.to_html({ p_markdown: MARKDOWN });
 }};
 /
-SET SERVEROUTPUT ON
-SELECT js_lower('NOTEBOOK') AS lower_text FROM dual;
+
+SELECT js_markdown_to_html(TO_CLOB('**Notebook**')) AS html;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The PL/SQL package prints NOTEBOOK and the JavaScript function returns notebook.
-SQL> CREATE FUNCTION js_lower(input_text VARCHAR2) RETURN VARCHAR2
-  2      AS MLE LANGUAGE JAVASCRIPT {{
-  3        const { resolvePackage } = await import('mle-js-plsql-ffi');
-  4        const output = resolvePackage('dbms_output');
-  5        output.put_line(INPUT_TEXT);
-  6        return INPUT_TEXT.toLowerCase();
-  7      }};
-  8  /
+-- JavaScript resolves APEX_MARKDOWN and calls its PL/SQL function.
+SQL> CREATE FUNCTION js_markdown_to_html(markdown CLOB) RETURN CLOB
+  2  AS MLE LANGUAGE JAVASCRIPT {{
+  4    const apexMarkdown = plsffi.resolvePackage('apex_markdown');
+  5    return apexMarkdown.to_html({ p_markdown: MARKDOWN });
+  6  }};
+  7  /
 
-Function JS_LOWER compiled
+Function JS_MARKDOWN_TO_HTML compiled
 
-SQL> SET SERVEROUTPUT ON
-SQL>     SELECT js_lower('NOTEBOOK') AS lower_text FROM dual;
+-- APEX renders the Markdown bold text as an HTML strong element.
+SQL> SELECT js_markdown_to_html(TO_CLOB('**Notebook**')) AS html;
 
-LOWER_TEXT
---------------------
-notebook
+HTML
+-----------------------------------------------------------------
+<p><strong>Notebook</strong></p>
 
 1 row selected.
-
-NOTEBOOK
 ----
 
 == Benefits
 
-Reuse database packages from JavaScript without writing a separate SQL query for each call.
+Reuse (PL/SQL) database packages, your own packages, procedures and functions from JavaScript without writing a separate SQL query for each call.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/mlejs/introduction-pl-sql-foreign-function-interface.html[Oracle documentation]
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/mlejs/introduction-pl-sql-foreign-function-interface.html[PL/SQL Foreign Function Interface]
+* link:https://docs.oracle.com/en/database/oracle/apex/26.2/aeapi/TO_HTML-Function.html[APEX_MARKDOWN.TO_HTML]

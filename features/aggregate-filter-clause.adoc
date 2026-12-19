@@ -10,7 +10,9 @@ The aggregate `FILTER (WHERE ...)` clause selects the rows a specific aggregate 
 [subs="verbatim"]
 ----
 WITH sales(region, amount) AS (
-  SELECT 'North', 10 FROM dual UNION ALL SELECT 'South', 20 FROM dual
+  VALUES
+    ('North', 10),
+    ('South', 20)
 )
 SELECT SUM(amount) AS all_sales,
        SUM(amount) FILTER (WHERE region = 'North') AS north_sales
@@ -23,15 +25,17 @@ FROM sales;
 ----
 -- The total includes both rows, while the filtered sum includes only North.
 SQL> WITH sales(region, amount) AS (
-  2        SELECT 'North', 10 FROM dual UNION ALL SELECT 'South', 20 FROM dual
-  3      )
-  4      SELECT SUM(amount) AS all_sales,
-  5             SUM(amount) FILTER (WHERE region = 'North') AS north_sales
-  6      FROM sales;
+  2    VALUES
+  3      ('North', 10),
+  4      ('South', 20)
+  5  )
+  6  SELECT SUM(amount) AS all_sales,
+  7         SUM(amount) FILTER (WHERE region = 'North') AS north_sales
+  8* FROM sales;
 
- ALL_SALES NORTH_SALES
----------- -----------
-        30          10
+   ALL_SALES    NORTH_SALES
+____________ ______________
+          30             10
 
 1 row selected.
 ----

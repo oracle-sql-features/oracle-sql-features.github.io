@@ -10,9 +10,12 @@
 [subs="verbatim"]
 ----
 CREATE TABLE named_insert (id NUMBER, label VARCHAR2(20), amount NUMBER);
+
 INSERT INTO named_insert SET label = 'first', amount = 5, id = 1;
+
 INSERT INTO named_insert (id, label, amount) BY NAME
-  SELECT 8 AS amount, 2 AS id, 'second' AS label FROM dual;
+  SELECT 8 AS amount, 2 AS id, 'second' AS label;
+
 SELECT id, label, amount FROM named_insert ORDER BY id;
 ----
 
@@ -31,16 +34,16 @@ SQL>     INSERT INTO named_insert SET label = 'first', amount = 5, id = 1;
 1 row inserted.
 
 SQL>     INSERT INTO named_insert (id, label, amount) BY NAME
-  2        SELECT 8 AS amount, 2 AS id, 'second' AS label FROM dual;
+  2        SELECT 8 AS amount, 2 AS id, 'second' AS label;
 
 1 row inserted.
 
 SQL>     SELECT id, label, amount FROM named_insert ORDER BY id;
 
-        ID LABEL                    AMOUNT
----------- -------------------- ----------
-         1 first                         5
-         2 second                        8
+   ID LABEL        AMOUNT
+_____ _________ _________
+    1 first             5
+    2 second            8
 
 2 rows selected.
 ----

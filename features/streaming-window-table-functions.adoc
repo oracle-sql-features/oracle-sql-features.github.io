@@ -4,92 +4,225 @@
 
 [[feature_summary]]
 
-`TUMBLE` produces fixed nonoverlapping windows, `HOP` produces sliding windows, `CUMULATE` grows windows by a step, and `SESSIONS` groups events separated by less than a specified gap.
+`TUMBLE`, `HOP`, `CUMULATE`, and `SESSIONS` assign rows to time windows using a datetime column. Use them in the `FROM` clause. Each function returns the input columns plus `WINDOW_START` and `WINDOW_END`, which you can group by to count events or calculate other aggregates.
+
+== Set up the events
+
+The examples use the same five events and list the event IDs in each output window so you can see which rows belong to it. A window includes its start and excludes its end. An event at 10:10 therefore belongs to a window starting at 10:10 and falls outside a window ending at 10:10.
 
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE TABLE window_events (event_time DATE);
-INSERT INTO window_events VALUES
-  (DATE '2026-01-01'), (DATE '2026-01-02'), (DATE '2026-01-10');
+CREATE TABLE stream_events (
+  event_id   NUMBER PRIMARY KEY,
+  visitor_id VARCHAR2(10) NOT NULL,
+  event_time TIMESTAMP NOT NULL
+);
 
-SELECT TO_CHAR(window_start, 'YYYY-MM-DD') AS starts_on, COUNT(*) AS events
-FROM TUMBLE(window_events, COLUMNS(event_time), INTERVAL '7' DAY)
-GROUP BY window_start ORDER BY window_start;
-
-SELECT COUNT(*) AS hop_memberships
-FROM HOP(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
-
-SELECT COUNT(*) AS cumulative_memberships
-FROM CUMULATE(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
-
-SELECT COUNT(DISTINCT window_start) AS sessions
-FROM SESSIONS(window_events, COLUMNS(event_time), INTERVAL '2' DAY);
+INSERT INTO stream_events VALUES
+  (1, 'A', TIMESTAMP '2026-01-15 10:02:00'),
+  (2, 'A', TIMESTAMP '2026-01-15 10:06:00'),
+  (3, 'A', TIMESTAMP '2026-01-15 10:10:00'),
+  (4, 'B', TIMESTAMP '2026-01-15 10:08:00'),
+  (5, 'A', TIMESTAMP '2026-01-15 10:24:00');
+COMMIT;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The four queries show fixed buckets, overlapping memberships, cumulative memberships, and gap-based
--- sessions.
-SQL> CREATE TABLE window_events (event_time DATE);
+SQL> CREATE TABLE stream_events (
+  2    event_id   NUMBER PRIMARY KEY,
+  3    visitor_id VARCHAR2(10) NOT NULL,
+  4    event_time TIMESTAMP NOT NULL
+  5  );
 
-Table WINDOW_EVENTS created.
-
-SQL>     INSERT INTO window_events VALUES
-  2        (DATE '2026-01-01'), (DATE '2026-01-02'), (DATE '2026-01-10');
-
-3 rows inserted.
+Table STREAM_EVENTS created.
 
 SQL>
-SQL>     SELECT TO_CHAR(window_start, 'YYYY-MM-DD') AS starts_on, COUNT(*) AS events
-  2      FROM TUMBLE(window_events, COLUMNS(event_time), INTERVAL '7' DAY)
-  3      GROUP BY window_start ORDER BY window_start;
+SQL> INSERT INTO stream_events VALUES
+  2    (1, 'A', TIMESTAMP '2026-01-15 10:02:00'),
+  3    (2, 'A', TIMESTAMP '2026-01-15 10:06:00'),
+  4    (3, 'A', TIMESTAMP '2026-01-15 10:10:00'),
+  5    (4, 'B', TIMESTAMP '2026-01-15 10:08:00'),
+  6    (5, 'A', TIMESTAMP '2026-01-15 10:24:00');
 
-STARTS_ON      EVENTS
----------- ----------
-2026-01-01          2
-2026-01-08          1
+5 rows inserted.
 
-2 rows selected.
+SQL> COMMIT;
 
-SQL>
-SQL>     SELECT COUNT(*) AS hop_memberships
-  2      FROM HOP(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
+Commit complete.
 
-HOP_MEMBERSHIPS
----------------
-              6
+----
 
-1 row selected.
+== TUMBLE gives each event one fixed bucket
 
-SQL>
-SQL>     SELECT COUNT(*) AS cumulative_memberships
-  2      FROM CUMULATE(window_events, COLUMNS(event_time), INTERVAL '2' DAY, INTERVAL '4' DAY);
+`TUMBLE` takes a window size. The windows are consecutive, equal in length, and never overlap. Use it for totals in independent periods, such as counting events every ten minutes. In this example, event 3 happens exactly at 10:10 and goes into the next bucket.
 
-CUMULATIVE_MEMBERSHIPS
-----------------------
-                     3
+[source,sql]
+[subs="verbatim"]
+----
+SELECT TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+       TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+       LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+FROM TUMBLE(stream_events, COLUMNS(event_time), INTERVAL '10' MINUTE)
+GROUP BY window_start, window_end
+ORDER BY window_start, window_end;
+----
 
-1 row selected.
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Event 3 is in the bucket starting at 10:10.
+SQL> SELECT TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+  2         TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+  3         LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+  4  FROM TUMBLE(stream_events, COLUMNS(event_time), INTERVAL '10' MINUTE)
+  5  GROUP BY window_start, window_end
+  6  ORDER BY window_start, window_end;
 
-SQL>
-SQL>     SELECT COUNT(DISTINCT window_start) AS sessions
-  2      FROM SESSIONS(window_events, COLUMNS(event_time), INTERVAL '2' DAY);
+STARTS_AT ENDS_AT   EVENT_IDS
+--------- --------- ---------------
+10:00:00  10:10:00  1,2,4
+10:10:00  10:20:00  3
+10:20:00  10:30:00  5
 
-  SESSIONS
-----------
-         2
+3 rows selected.
 
-1 row selected.
+----
+
+== HOP gives you a rolling window
+
+`HOP` takes the time between window starts (the _slide_) and the length of each window (the _size_). Here a new ten-minute window starts every five minutes. Event 2 at 10:06 appears in both 10:00–10:10 and 10:05–10:15. Use this pattern to report a rolling ten-minute total every five minutes.
+
+When slide equals size, the windows line up like `TUMBLE`. A slide longer than the size leaves gaps, so some events can fall outside every window.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+       TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+       LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+FROM HOP(stream_events, COLUMNS(event_time), INTERVAL '5' MINUTE, INTERVAL '10' MINUTE)
+GROUP BY window_start, window_end
+ORDER BY window_start, window_end;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Membership overlaps. Events 2 and 4 appear in two windows each.
+SQL> SELECT TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+  2         TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+  3         LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+  4  FROM HOP(stream_events, COLUMNS(event_time), INTERVAL '5' MINUTE, INTERVAL '10' MINUTE)
+  5  GROUP BY window_start, window_end
+  6  ORDER BY window_start, window_end;
+
+STARTS_AT ENDS_AT   EVENT_IDS
+--------- --------- ---------------
+09:55:00  10:05:00  1
+10:00:00  10:10:00  1,2,4
+10:05:00  10:15:00  2,3,4
+10:10:00  10:20:00  3
+10:15:00  10:25:00  5
+10:20:00  10:30:00  5
+
+6 rows selected.
+
+----
+
+== CUMULATE grows a window from a fixed start
+
+`CUMULATE` takes a growth _step_ and a maximum _size_, which must be a whole multiple of the step. The three windows starting at 10:00 end at 10:05, 10:10, and 10:15. Each successive window includes the earlier events and any events newly reached by the longer window. At the maximum size, the cycle starts again at 10:15.
+
+Use this to report a running total from the start of a reporting period at regular checkpoints. The query groups event rows, so a window with no events, such as 10:15–10:20, produces no result row.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+       TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+       LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+FROM CUMULATE(stream_events, COLUMNS(event_time), INTERVAL '5' MINUTE, INTERVAL '15' MINUTE)
+GROUP BY window_start, window_end
+ORDER BY window_start, window_end;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The three windows starting at 10:00 contain 1, 3, and 4 events.
+SQL> SELECT TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+  2         TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+  3         LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+  4  FROM CUMULATE(stream_events, COLUMNS(event_time), INTERVAL '5' MINUTE, INTERVAL '15' MINUTE)
+  5  GROUP BY window_start, window_end
+  6  ORDER BY window_start, window_end;
+
+STARTS_AT ENDS_AT   EVENT_IDS
+--------- --------- ---------------
+10:00:00  10:05:00  1
+10:00:00  10:10:00  1,2,4
+10:00:00  10:15:00  1,2,3,4
+10:15:00  10:25:00  5
+10:15:00  10:30:00  5
+
+5 rows selected.
+
+----
+
+== SESSIONS groups events by inactivity
+
+`SESSIONS` groups consecutive events that are at most the specified _gap_ apart. A gap longer than that starts a new session. Session lengths depend on when events arrive. With a four-minute gap, visitor A's events at 10:02, 10:06, and 10:10 stay together because each consecutive pair is four minutes apart. The event at 10:24 starts a new session.
+
+`PARTITION BY visitor_id` tracks activity separately for each visitor. In the output, visitor A's first session ends at 10:14, four minutes after the last event in that session. Use this pattern for visits, bursts of device activity, or other sequences separated by idle time.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT visitor_id,
+       TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+       TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+       LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+FROM SESSIONS(stream_events PARTITION BY visitor_id,
+              COLUMNS(event_time), INTERVAL '4' MINUTE)
+GROUP BY visitor_id, window_start, window_end
+ORDER BY visitor_id, window_start, window_end;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Visitor B has a separate session even though their event overlaps A's first session.
+SQL> SELECT visitor_id,
+  2         TO_CHAR(window_start, 'HH24:MI:SS') AS starts_at,
+  3         TO_CHAR(window_end, 'HH24:MI:SS') AS ends_at,
+  4         LISTAGG(event_id, ',') WITHIN GROUP (ORDER BY event_id) AS event_ids
+  5  FROM SESSIONS(stream_events PARTITION BY visitor_id,
+  6                COLUMNS(event_time), INTERVAL '4' MINUTE)
+  7  GROUP BY visitor_id, window_start, window_end
+  8  ORDER BY visitor_id, window_start, window_end;
+
+VISITOR_ID STARTS_AT ENDS_AT   EVENT_IDS
+---------- --------- --------- ---------------
+A          10:02:00  10:14:00  1,2,3
+A          10:24:00  10:28:00  5
+B          10:08:00  10:12:00  4
+
+3 rows selected.
 ----
 
 == Benefits
 
-Aggregate time-ordered data using reusable SQL window definitions for buckets, trends, and sessions.
+Choose fixed buckets for independent totals, hopping windows for rolling trends, cumulative windows for checkpoints, or sessions for activity separated by idle time. The same SQL pattern groups the returned rows by their window boundaries.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Streaming-Windowing-Table-Functions.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Streaming-Windowing-Table-Functions.html[Streaming windowing table functions]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

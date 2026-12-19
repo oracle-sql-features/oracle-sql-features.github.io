@@ -4,7 +4,7 @@
 
 [[feature_summary]]
 
-A materialized expression column stores its computed value when a row is written. A virtual column computes the expression when it is read.
+A materialized expression column stores its computed value _when a row is written_. A virtual column computes the expression _when it is read_.
 
 [source,sql]
 [subs="verbatim"]

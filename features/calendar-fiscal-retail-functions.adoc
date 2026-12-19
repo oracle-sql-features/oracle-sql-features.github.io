@@ -13,26 +13,24 @@ SELECT CALENDAR_MONTH(DATE '2025-09-20') AS calendar_label,
        FISCAL_MONTH(DATE '2025-09-20', DATE '2025-06-15') AS fiscal_label,
        RETAIL_WEEK(DATE '2025-09-20') AS retail_label,
        TO_CHAR(FISCAL_YEAR_START_DATE(DATE '2025-09-20', DATE '2025-06-15'),
-               'YYYY-MM-DD') AS fiscal_start
-FROM dual;
+               'YYYY-MM-DD') AS fiscal_start;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The same date has separate calendar, fiscal, and retail labels, and its fiscal year starts on June
--- 15.
+-- The same date has separate calendar, fiscal, and retail labels, and its fiscal year 
+-- starts on June 15.
 SQL> SELECT CALENDAR_MONTH(DATE '2025-09-20') AS calendar_label,
-  2             FISCAL_MONTH(DATE '2025-09-20', DATE '2025-06-15') AS fiscal_label,
-  3             RETAIL_WEEK(DATE '2025-09-20') AS retail_label,
-  4             TO_CHAR(FISCAL_YEAR_START_DATE(DATE '2025-09-20', DATE '2025-06-15'),
-  5                     'YYYY-MM-DD') AS fiscal_start
-  6      FROM dual;
+  2         FISCAL_MONTH(DATE '2025-09-20', DATE '2025-06-15') AS fiscal_label,
+  3         RETAIL_WEEK(DATE '2025-09-20') AS retail_label,
+  4         TO_CHAR(FISCAL_YEAR_START_DATE(DATE '2025-09-20', DATE '2025-06-15'),
+  5*                'YYYY-MM-DD') AS fiscal_start;
 
-CALENDAR FISCAL_LABEL         RETAIL_LAB FISCAL_STA
--------- -------------------- ---------- ----------
-SEP-2025 OCT-FY2026           W33-RY2025 2025-06-15
+CALENDAR_LABEL    FISCAL_LABEL    RETAIL_LABEL    FISCAL_START
+_________________ _______________ _______________ _______________
+SEP-2025          OCT-FY2026      W33-RY2025      2025-06-15
 
 1 row selected.
 ----

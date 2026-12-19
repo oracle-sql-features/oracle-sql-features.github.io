@@ -14,8 +14,7 @@ SELECT TO_CHAR(TIME_BUCKET(
          DATE '2026-01-21'), 'HH24:MI') AS bucket_start,
        TO_CHAR(TIME_BUCKET(
          DATE '2026-01-21' + 7/1440, INTERVAL '5' MINUTE,
-         DATE '2026-01-21', END), 'HH24:MI') AS bucket_end
-FROM dual;
+         DATE '2026-01-21', END), 'HH24:MI') AS bucket_end;
 ----
 
 .Result
@@ -28,12 +27,11 @@ SQL> SELECT TO_CHAR(TIME_BUCKET(
   3               DATE '2026-01-21'), 'HH24:MI') AS bucket_start,
   4             TO_CHAR(TIME_BUCKET(
   5               DATE '2026-01-21' + 7/1440, INTERVAL '5' MINUTE,
-  6               DATE '2026-01-21', END), 'HH24:MI') AS bucket_end
-  7      FROM dual;
+  6               DATE '2026-01-21', END), 'HH24:MI') AS bucket_end;
 
-BUCKE BUCKE
------ -----
-00:05 00:10
+BUCKET_START    BUCKET_END
+_______________ _____________
+00:05           00:10
 
 1 row selected.
 ----

@@ -4,55 +4,159 @@
 
 [[feature_summary]]
 
-`CREATE MACRO` declares table or scalar SQL macros directly. A table macro can accept a table argument and a scalar macro returns an expression.
+`CREATE MACRO` lets you define reusable SQL directly as an expression or a query. Function-based SQL macros use `CREATE FUNCTION ... SQL_MACRO` and return the SQL as text. Both approaches expand the macro into the calling SQL statement.
+
+== Compare the definitions
+
+[cols="1,2,2",options="header"]
+|===
+|Aspect |Function-based SQL macro |Native SQL macro
+
+|Declaration
+|`CREATE FUNCTION` with `SQL_MACRO(SCALAR)` or `SQL_MACRO(TABLE)`. The PL/SQL body returns the SQL as `VARCHAR2`, `CHAR`, or `CLOB`.
+|`CREATE MACRO` followed by the defining SQL after `AS` or `IS`. An expression defines a scalar macro. An unparenthesized query defines a table macro.
+
+|Validation
+|Oracle compiles the PL/SQL function when you create it. It parses the returned SQL text when a calling statement expands the macro.
+|Oracle parses the defining SQL and checks its semantics and types when you create the macro.
+
+|Table arguments
+|Declare the parameter as `DBMS_TF.TABLE_T`. The expanded query resolves any input column references.
+|Declare the parameter as `TABLE`. Add a column list such as `TABLE (id NUMBER)` to declare the required input columns and their types.
+
+|When to use it
+|Use this form when you need PL/SQL logic to construct the SQL text or need to support a database release that predates `CREATE MACRO`.
+|Use this form from Release Update 23.26.4 when you can express the macro directly in SQL and want Oracle to validate the definition at creation.
+|===
+
+== Scalar macro example
+
+Both calls format the same name. The function-based form quotes the SQL expression using a PL/SQL alternative-quoted string. The native macro contains the SQL expression directly.
 
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE MACRO first_two (input_table TABLE) IS
-  SELECT * FROM input_table FETCH FIRST 2 ROWS ONLY;
-CREATE MACRO full_name (given VARCHAR2, family VARCHAR2) IS
+CREATE FUNCTION full_name_function(given VARCHAR2, family VARCHAR2)
+  RETURN VARCHAR2 SQL_MACRO(SCALAR)
+IS
+BEGIN
+  RETURN q'[family || ', ' || given]';
+END;
+/
+
+CREATE MACRO full_name_macro(given VARCHAR2, family VARCHAR2) IS
   family || ', ' || given;
-SELECT full_name('Ada', 'Lovelace') AS formatted_name FROM dual;
-SELECT COUNT(*) AS returned_rows FROM first_two(dual);
+
+SELECT full_name_function('Ada', 'Lovelace') AS function_result,
+       full_name_macro('Ada', 'Lovelace') AS macro_result;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The scalar macro formats the name and the table macro accepts DUAL as an input row source.
-SQL> CREATE MACRO first_two (input_table TABLE) IS
-  2        SELECT * FROM input_table FETCH FIRST 2 ROWS ONLY;
+-- Both scalar macros produce the same formatted name.
+SQL> CREATE FUNCTION full_name_function(given VARCHAR2, family VARCHAR2)
+  2    RETURN VARCHAR2 SQL_MACRO(SCALAR)
+  3  IS
+  4  BEGIN
+  5    RETURN q'[family || ', ' || given]';
+  6  END;
+  7  /
 
-Macro FIRST_TWO created.
+Function FULL_NAME_FUNCTION compiled
 
-SQL>     CREATE MACRO full_name (given VARCHAR2, family VARCHAR2) IS
-  2        family || ', ' || given;
+SQL>
+SQL> CREATE MACRO full_name_macro(given VARCHAR2, family VARCHAR2) IS
+  2    family || ', ' || given;
 
-Macro FULL_NAME created.
+Macro FULL_NAME_MACRO created.
 
-SQL>     SELECT full_name('Ada', 'Lovelace') AS formatted_name FROM dual;
+SQL>
+SQL> SELECT full_name_function('Ada', 'Lovelace') AS function_result,
+  2         full_name_macro('Ada', 'Lovelace') AS macro_result;
 
-FORMATTED_NAME
---------------------------
-Lovelace, Ada
+FUNCTION_RESULT      MACRO_RESULT
+-------------------- --------------------
+Lovelace, Ada        Lovelace, Ada
 
 1 row selected.
 
-SQL>     SELECT COUNT(*) AS returned_rows FROM first_two(dual);
+----
 
-RETURNED_ROWS
--------------
-            1
+== Table macro example
 
-1 row selected.
+Both macros take a row source and return its two smallest IDs. The native macro declares that the input must have a compatible numeric `id` column. The function-based macro refers to `id` in the SQL text it returns. The test passes the same three rows to each macro.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE FUNCTION first_two_function(input_table DBMS_TF.TABLE_T)
+  RETURN VARCHAR2 SQL_MACRO(TABLE)
+IS
+BEGIN
+  RETURN 'SELECT id FROM input_table ORDER BY id FETCH FIRST 2 ROWS ONLY';
+END;
+/
+
+CREATE MACRO first_two_macro(input_table TABLE (id NUMBER)) IS
+  SELECT id FROM input_table ORDER BY id FETCH FIRST 2 ROWS ONLY;
+
+WITH sample_rows (id) AS (
+  VALUES (3), (1), (2)
+)
+SELECT 'Function-based' AS definition, id FROM first_two_function(sample_rows)
+UNION ALL
+SELECT 'Native' AS definition, id FROM first_two_macro(sample_rows)
+ORDER BY definition, id;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Both table macros return IDs 1 and 2 from the same three input rows.
+SQL> CREATE FUNCTION first_two_function(input_table DBMS_TF.TABLE_T)
+  2    RETURN VARCHAR2 SQL_MACRO(TABLE)
+  3  IS
+  4  BEGIN
+  5    RETURN 'SELECT id FROM input_table ORDER BY id FETCH FIRST 2 ROWS ONLY';
+  6  END;
+  7  /
+
+Function FIRST_TWO_FUNCTION compiled
+
+SQL>
+SQL> CREATE MACRO first_two_macro(input_table TABLE (id NUMBER)) IS
+  2    SELECT id FROM input_table ORDER BY id FETCH FIRST 2 ROWS ONLY;
+
+Macro FIRST_TWO_MACRO created.
+
+SQL>
+SQL> WITH sample_rows (id) AS (
+  2    VALUES (3), (1), (2)
+  3  )
+  4  SELECT 'Function-based' AS definition, id FROM first_two_function(sample_rows)
+  5  UNION ALL
+  6  SELECT 'Native' AS definition, id FROM first_two_macro(sample_rows)
+  7  ORDER BY definition, id;
+
+DEFINITION               ID
+---------------- ----------
+Function-based            1
+Function-based            2
+Native                    1
+Native                    2
+
+4 rows selected.
 ----
 
 == Benefits
 
-Write reusable parameterized SQL with a direct definition syntax.
+Native macros keep reusable SQL readable and surface definition errors at creation time. Scalar macros still fit in SQL expressions, and table macros still supply rows from the `FROM` clause.
 
 == Further information
 
+* xref:versions:21.3/features/sql-macros.adoc[Function-based SQL macros]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/CREATE-MACRO.html[CREATE MACRO statement reference]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

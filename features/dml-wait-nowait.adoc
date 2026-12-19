@@ -9,18 +9,26 @@ DML can specify `WAIT` to bound lock waiting or `NOWAIT` to fail immediately if 
 [source,sql]
 [subs="verbatim"]
 ----
+-- session 1 creates the table and inserts a row
 CREATE TABLE dml_wait (id NUMBER PRIMARY KEY, status VARCHAR2(20));
+
 INSERT INTO dml_wait VALUES (1, 'new');
+
+COMMIT;
+
+-- session 2 updates this row
+UPDATE dml_wait SET status = 'in update' WHERE id = 1;
+
+-- session 1 wants to process the row specifying nowait, and gets an error
+-- because the necessary lock cannot be acquired
 UPDATE dml_wait SET status = 'ready' WHERE id = 1 NOWAIT;
-SELECT status FROM dml_wait WHERE id = 1;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- The NOWAIT update succeeds when there is no competing lock. A second session holding the row lock is
--- needed to demonstrate the immediate error.
+-- session 1 creates the table and inserts a row
 SQL> CREATE TABLE dml_wait (id NUMBER PRIMARY KEY, status VARCHAR2(20));
 
 Table DML_WAIT created.
@@ -29,17 +37,29 @@ SQL>     INSERT INTO dml_wait VALUES (1, 'new');
 
 1 row inserted.
 
-SQL>     UPDATE dml_wait SET status = 'ready' WHERE id = 1 NOWAIT;
+SQL> COMMIT;
+
+Commit complete.
+
+-- session 2 updates this row
+SQL> UPDATE dml_wait SET status = 'in update' WHERE id = 1;
 
 1 row updated.
 
-SQL>     SELECT status FROM dml_wait WHERE id = 1;
+-- session 1 wants to process the row specifying nowait, and gets an error
+-- because the necessary lock cannot be acquired
+SQL> UPDATE dml_wait SET status = 'ready' WHERE id = 1 NOWAIT;
 
-STATUS
---------------------
-ready
-
-1 row selected.
+Error starting at line : 1 in command -
+UPDATE dml_wait SET status = 'ready' WHERE id = 1 NOWAIT
+Error at Command Line : 1 Column : 49
+Error report -
+SQL Error: ORA-00054: Failed to acquire a lock (Type: "TX", Name: "Transaction",
+Description: "Lock held by a transaction to allow other transactions to wait for it")
+because it is currently held by another session. The resource being locked can be identified
+by 1376263 ("usn<<16 | slot") and 815 ("sequence")
+ORA-40097: Failure to acquire row lock, currently held by transaction ID 21.7.815
+Help: https://docs.oracle.com/error-help/db/ora-00054/
 ----
 
 == Benefits

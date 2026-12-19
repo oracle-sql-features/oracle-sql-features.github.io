@@ -4,71 +4,175 @@
 
 [[feature_summary]]
 
-`JOIN TO ONE` keeps each row of the first source from matching multiple rows in a joined source. It can infer joins from foreign keys where the relationship is unambiguous.
+`JOIN TO ONE` lets you add columns to a row without multiplying it. Start with the table whose rows you intend to count or sum. Oracle raises an error if a join would match more than one row on the right. When there is one unambiguous foreign-key relationship, Oracle can infer the join condition.
+
+== Set up the expense report
+
+The report should count claims and sum their amounts by cost center. Each claim belongs to exactly one center. The sample has two Sales claims for 100 and 50 and one Support claim for 80.
 
 [source,sql]
 [subs="verbatim"]
 ----
-CREATE TABLE dept (id NUMBER PRIMARY KEY, label VARCHAR2(20));
-CREATE TABLE staff (id NUMBER PRIMARY KEY, dept_id NUMBER REFERENCES dept(id));
-INSERT INTO dept VALUES (1, 'Sales');
-INSERT INTO staff VALUES (10, 1), (20, 1);
-SELECT s.id, d.label FROM staff s
-JOIN TO ONE (dept d ON d.id = s.dept_id) ORDER BY s.id;
-SELECT d.id, s.id AS employee_id FROM dept d
-JOIN TO ONE (staff s ON s.dept_id = d.id);
+CREATE TABLE cost_centers (
+  center_id NUMBER PRIMARY KEY,
+  label     VARCHAR2(20) NOT NULL
+);
+
+CREATE TABLE expense_claims (
+  claim_id  NUMBER PRIMARY KEY,
+  center_id NUMBER NOT NULL REFERENCES cost_centers (center_id),
+  amount    NUMBER(10,2) NOT NULL
+);
+
+INSERT INTO cost_centers VALUES (1, 'Sales'), (2, 'Support');
+INSERT INTO expense_claims VALUES (101, 1, 100), (102, 1, 50), (103, 2, 80);
+COMMIT;
 ----
 
 .Result
 [source,sql]
 [subs="verbatim"]
 ----
--- Each employee can match one department. The reverse query raises an error when one department
--- matches two employees.
-SQL> CREATE TABLE dept (id NUMBER PRIMARY KEY, label VARCHAR2(20));
+-- Three claims belong to two cost centers.
+SQL> CREATE TABLE cost_centers (
+  2    center_id NUMBER PRIMARY KEY,
+  3    label     VARCHAR2(20) NOT NULL
+  4  );
 
-Table DEPT created.
+Table COST_CENTERS created.
 
-SQL>     CREATE TABLE staff (id NUMBER PRIMARY KEY, dept_id NUMBER REFERENCES dept(id));
+SQL>
+SQL> CREATE TABLE expense_claims (
+  2    claim_id  NUMBER PRIMARY KEY,
+  3    center_id NUMBER NOT NULL REFERENCES cost_centers (center_id),
+  4    amount    NUMBER(10,2) NOT NULL
+  5  );
 
-Table STAFF created.
+Table EXPENSE_CLAIMS created.
 
-SQL>     INSERT INTO dept VALUES (1, 'Sales');
-
-1 row inserted.
-
-SQL>     INSERT INTO staff VALUES (10, 1), (20, 1);
+SQL>
+SQL> INSERT INTO cost_centers VALUES (1, 'Sales'), (2, 'Support');
 
 2 rows inserted.
 
-SQL>     SELECT s.id, d.label FROM staff s
-  2      JOIN TO ONE (dept d ON d.id = s.dept_id) ORDER BY s.id;
+SQL> INSERT INTO expense_claims VALUES (101, 1, 100), (102, 1, 50), (103, 2, 80);
 
-        ID LABEL
----------- --------------------
-        10 Sales
-        20 Sales
+3 rows inserted.
+
+SQL> COMMIT;
+
+Commit complete.
+
+----
+
+== A regular join silently inflates both totals
+
+A developer writes an ordinary `JOIN ... ON` but types the cost center alias `d` on both sides of the comparison. Because `d.center_id` is a primary key, `d.center_id = d.center_id` is true for every cost center. The condition never connects a claim to its cost center. The query forms a Cartesian product of three claims and two centers, then groups the six joined rows into two plausible-looking report rows.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+FROM expense_claims c
+JOIN cost_centers d ON d.center_id = d.center_id
+GROUP BY d.label
+ORDER BY d.label;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Both centers wrongly show all three claims and the company-wide total of 230.
+SQL> SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+  2  FROM expense_claims c
+  3  JOIN cost_centers d ON d.center_id = d.center_id
+  4  GROUP BY d.label
+  5  ORDER BY d.label;
+
+LABEL            CLAIMS TOTAL_AMOUNT
+------------ ---------- ------------
+Sales                 3       230.00
+Support               3       230.00
 
 2 rows selected.
 
-SQL>     SELECT d.id, s.id AS employee_id FROM dept d
-  2      JOIN TO ONE (staff s ON s.dept_id = d.id);
+----
 
-Error starting at line : 14
-In command -
-    SELECT d.id, s.id AS employee_id FROM dept d
-    JOIN TO ONE (staff s ON s.dept_id = d.id)
-Error at Command Line : 15 Column : 18
+== JOIN TO ONE catches the mistake and can infer the correct join
+
+Start from `expense_claims` because each input row represents one claim. With the same mistyped `ON` clause inside `JOIN TO ONE`, each claim still matches both cost centers. Oracle raises `ORA-18640` instead of returning inflated totals.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+FROM expense_claims c
+JOIN TO ONE (INNER JOIN cost_centers d ON d.center_id = d.center_id)
+GROUP BY d.label
+ORDER BY d.label;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Two matching cost centers violate JOIN TO ONE.
+SQL> SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+  2  FROM expense_claims c
+  3  JOIN TO ONE (INNER JOIN cost_centers d ON d.center_id = d.center_id)
+  4  GROUP BY d.label
+  5  ORDER BY d.label;
+
+Error starting at line : 27 in command -
+SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+FROM expense_claims c
+JOIN TO ONE (INNER JOIN cost_centers d ON d.center_id = d.center_id)
+GROUP BY d.label
+ORDER BY d.label
+Error at Command Line : 29 Column : 25
 Error report -
-SQL Error: ORA-18640: JOIN TO ONE reached multiple rows joining to "S", resulting in a non-unique join
+SQL Error: ORA-18640: JOIN TO ONE reached multiple rows joining to "D", resulting in a non-unique join
 Help: https://docs.oracle.com/error-help/db/ora-18640/
+----
+
+Remove the mistyped `ON` clause. Oracle follows the declared foreign key from `expense_claims.center_id` to `cost_centers.center_id`. You can also write that condition explicitly as `ON d.center_id = c.center_id`. The examples specify `INNER JOIN` to match the regular join. The default inside `JOIN TO ONE` is a left outer join.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+FROM expense_claims c
+JOIN TO ONE (INNER JOIN cost_centers d)
+GROUP BY d.label
+ORDER BY d.label;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Sales has two claims totaling 150. Support has one claim for 80.
+SQL> SELECT d.label, COUNT(*) AS claims, SUM(c.amount) AS total_amount
+  2  FROM expense_claims c
+  3  JOIN TO ONE (INNER JOIN cost_centers d)
+  4  GROUP BY d.label
+  5  ORDER BY d.label;
+
+LABEL            CLAIMS TOTAL_AMOUNT
+------------ ---------- ------------
+Sales                 2       150.00
+Support               1        80.00
+
+2 rows selected.
 ----
 
 == Benefits
 
-Catch joins that would silently multiply rows and distort counts or aggregates.
+`JOIN TO ONE` protects counts and sums when a query adds lookup data to its input rows. A join that exceeds the intended cardinality fails where it occurs, before the report can present an inflated number as valid.
 
 == Further information
 
-* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/building-queries-correct-joins-more-easily.html[Building queries with correct joins more easily]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[SELECT statement reference]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide]

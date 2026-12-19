@@ -11,8 +11,7 @@
 ----
 SELECT TO_CHAR(DATEADD(DAY, -2, DATE '2026-02-01'), 'YYYY-MM-DD') AS earlier_day,
        TO_CHAR(DATEADD(MINUTE, 90, TIMESTAMP '2026-02-01 08:00:00'),
-               'HH24:MI') AS later_time
-FROM dual;
+               'HH24:MI') AS later_time;
 ----
 
 .Result
@@ -22,12 +21,11 @@ FROM dual;
 -- Subtracting two days crosses the month boundary. Adding 90 minutes moves 08:00 to 09:30.
 SQL> SELECT TO_CHAR(DATEADD(DAY, -2, DATE '2026-02-01'), 'YYYY-MM-DD') AS earlier_day,
   2             TO_CHAR(DATEADD(MINUTE, 90, TIMESTAMP '2026-02-01 08:00:00'),
-  3                     'HH24:MI') AS later_time
-  4      FROM dual;
+  3                     'HH24:MI') AS later_time;
 
-EARLIER_DA LATER
----------- -----
-2026-01-30 09:30
+EARLIER_DAY    LATER_TIME
+______________ _____________
+2026-01-30     09:30
 
 1 row selected.
 ----

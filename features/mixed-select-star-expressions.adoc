@@ -10,9 +10,17 @@ A select list can combine an unqualified `*` with other expressions and columns.
 [subs="verbatim"]
 ----
 WITH regions(id, name) AS (
-  SELECT 1, 'Europe' FROM dual
+  VALUES
+    (1, 'Europe'),
+    (2, 'Asia'),
+    (3, 'North America'),
+    (4, 'South America'),
+    (5, 'Australia')
 )
-SELECT UPPER(name) AS upper_name, * FROM regions;
+SELECT
+  UPPER(name) AS upper_name,
+  *
+FROM regions;
 ----
 
 .Result
@@ -21,15 +29,25 @@ SELECT UPPER(name) AS upper_name, * FROM regions;
 ----
 -- The query returns the computed uppercase label followed by both columns from the source.
 SQL> WITH regions(id, name) AS (
-  2        SELECT 1, 'Europe' FROM dual
-  3      )
-  4      SELECT UPPER(name) AS upper_name, * FROM regions;
+  2    VALUES
+  3      (1, 'Europe'),
+  4      (2, 'Asia'),
+  5      (3, 'North America'),
+  6      (4, 'South America'),
+  7      (5, 'Australia')
+  8  )
+  9  SELECT
+ 10    UPPER(name) AS upper_name,
+ 11    *
+ 12* FROM regions;
 
-UPPER_         ID NAME
------- ---------- ------
-EUROPE          1 Europe
-
-1 row selected.
+UPPER_NAME          ID NAME
+________________ _____ ________________
+EUROPE               1 Europe
+ASIA                 2 Asia
+NORTH AMERICA        3 North America
+SOUTH AMERICA        4 South America
+AUSTRALIA            5 Australia
 ----
 
 == Benefits

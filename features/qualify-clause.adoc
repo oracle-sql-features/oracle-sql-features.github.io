@@ -10,8 +10,10 @@
 [subs="verbatim"]
 ----
 WITH scores(team, points) AS (
-  SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual
-  UNION ALL SELECT 'B', 8 FROM dual
+  VALUES
+    ('A', 9),
+    ('A', 7),
+    ('B', 8)
 )
 SELECT team, points FROM scores
 QUALIFY ROW_NUMBER() OVER (PARTITION BY team ORDER BY points DESC) = 1
@@ -24,17 +26,19 @@ ORDER BY team;
 ----
 -- The analytic ranks each team separately and QUALIFY keeps the highest score for each.
 SQL> WITH scores(team, points) AS (
-  2        SELECT 'A', 9 FROM dual UNION ALL SELECT 'A', 7 FROM dual
-  3        UNION ALL SELECT 'B', 8 FROM dual
-  4      )
-  5      SELECT team, points FROM scores
-  6      QUALIFY ROW_NUMBER() OVER (PARTITION BY team ORDER BY points DESC) = 1
-  7      ORDER BY team;
+  2    VALUES
+  3      ('A', 9),
+  4      ('A', 7),
+  5      ('B', 8)
+  6  )
+  7  SELECT team, points FROM scores
+  8  QUALIFY ROW_NUMBER() OVER (PARTITION BY team ORDER BY points DESC) = 1
+  9* ORDER BY team;
 
-T     POINTS
-- ----------
-A          9
-B          8
+TEAM       POINTS
+_______ _________
+A               9
+B               8
 
 2 rows selected.
 ----

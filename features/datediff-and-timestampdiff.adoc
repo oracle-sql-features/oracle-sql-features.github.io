@@ -11,8 +11,7 @@
 ----
 SELECT DATEDIFF(MONTH, DATE '2025-01-31', DATE '2025-02-01') AS month_boundary,
        TIMESTAMPDIFF(MINUTE, TIMESTAMP '2025-02-01 10:00:00',
-                     TIMESTAMP '2025-02-01 10:05:00') AS minutes
-FROM dual;
+                     TIMESTAMP '2025-02-01 10:05:00') AS minutes;
 ----
 
 .Result
@@ -21,13 +20,12 @@ FROM dual;
 ----
 -- The dates cross one month boundary, and the timestamps cross five minute boundaries.
 SQL> SELECT DATEDIFF(MONTH, DATE '2025-01-31', DATE '2025-02-01') AS month_boundary,
-  2             TIMESTAMPDIFF(MINUTE, TIMESTAMP '2025-02-01 10:00:00',
-  3                           TIMESTAMP '2025-02-01 10:05:00') AS minutes
-  4      FROM dual;
+  2         TIMESTAMPDIFF(MINUTE, TIMESTAMP '2025-02-01 10:00:00',
+  3*                      TIMESTAMP '2025-02-01 10:05:00') AS minutes;
 
-MONTH_BOUNDARY    MINUTES
--------------- ----------
-             1          5
+   MONTH_BOUNDARY    MINUTES
+_________________ __________
+                1          5
 
 1 row selected.
 ----

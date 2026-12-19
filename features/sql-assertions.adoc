@@ -59,7 +59,7 @@ In command -
       (2, 7, DATE '2026-01-15', DATE '2026-03-01')
 Error at Command Line : 19 Column : 17
 Error report -
-SQL Error: ORA-08601: Assertion (DEMOUSER.NO_OVERLAP) violated.
+SQL Error: ORA-08601: Assertion (GERALD.NO_OVERLAP) violated.
 Help: https://docs.oracle.com/error-help/db/ora-08601/
 ----
 
