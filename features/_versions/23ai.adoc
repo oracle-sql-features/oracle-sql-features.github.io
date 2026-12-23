@@ -1,0 +1,78 @@
+= 23ai
+:database-versions: 23.2 23.4 23.5 23.6 23.7 23.8 23.9
+
+The 23ai release family spans versions 23.2 through 23.9.
+
+== Marquee Features
+
+=== 23.2
+
+Oracle Database 23c was first released in April 2023 via Oracle Database 23c Free – Developer Release.
+
+* JSON Relational Duality
+* JSON Schemas
+* JavaScript Stored Procedures
+* Operational Property Graphs (SQL/PGQ)
+* Schema-level Privileges
+* Domains
+* Annotations
+* Lock-Free Reservations
+
+For more information about all the new features in this release, see link:https://docs.oracle.com/en/database/oracle/oracle-database/23/nfcoa/introduction.html[Oracle Database 23c New Features].
+
+=== 23.4
+
+This release expands how applications model, query, and search data in Oracle Database.
+
+* SQL property graphs. Match graph patterns over relational tables with `GRAPH_TABLE`.
+* SQL domains. Reuse rules such as constraints and defaults across table columns.
+* JSON-relational duality views. Expose data from relational tables as JSON documents and map permitted document updates back to those tables.
+* AI Vector Search. Store embeddings in `VECTOR` columns and find similar vectors by distance.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
+
+=== 23.5
+
+This update adds ways to store JSON documents and generate document identifiers.
+
+* JSON collection tables. Store documents in a single `DATA` column and generate document IDs when omitted.
+* `JSON_ID` operator. Generate a document identifier as an OID or UUID represented by a SQL `RAW` value.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
+
+=== 23.6
+
+This update lets applications manage a transaction across physical database connections.
+
+* Sessionless transactions. Suspend a transaction and resume it on a different physical connection using its transaction identifier.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
+
+=== 23.7
+
+This update adds ways to group time-based data, store computed values, and call PL/SQL from JavaScript.
+
+* `TIME_BUCKET` function. Assign a datetime value to a fixed interval relative to an origin.
+* Materialized expression columns. Compute and store the value of an expression when a row is written.
+* JavaScript foreign function interface. Call PL/SQL packages from MLE JavaScript.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
+
+=== 23.8
+
+This update extends JSON column declarations and gives the optimizer more information about PL/SQL table functions.
+
+* JSON type modifiers. Restrict the allowed top-level JSON types, array contents, or binary JSON size.
+* Dynamic statistics for PL/SQL table functions. Improve row estimates for eligible functions.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
+
+=== 23.9
+
+This update adds SQL syntax for inserts and grouping, along with functions for working with UUIDs.
+
+* Non-positional `INSERT`. Assign values to named target columns with `SET` or match source aliases to target columns with `BY NAME`.
+* `GROUP BY ALL`. Derive grouping expressions from the nonaggregate expressions in the select list.
+* UUID functions. Generate UUIDs, format them as text, and validate their syntax.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].

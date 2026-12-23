@@ -110,4 +110,4 @@ Declare a `PRIMARY KEY` or `UNIQUE` constraint separately if the column must enf
 
 * Availability: All Offerings
 * link:https://docs.oracle.com/database/121/SQLRF/statements_7002.htm[Documentation]
-* xref:versions:23.2/features/default-on-null-update.adoc[Default ON NULL for UPDATE statements in 23.2]
+* xref:versions:23ai/features/default-on-null-update.adoc[Default ON NULL for UPDATE statements in 23.2]

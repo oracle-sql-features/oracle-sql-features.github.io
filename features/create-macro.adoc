@@ -157,6 +157,6 @@ Native macros keep reusable SQL readable and surface definition errors at creati
 
 == Further information
 
-* xref:versions:21.3/features/sql-macros.adoc[Function-based SQL macros]
+* xref:versions:21c/features/sql-macros.adoc[Function-based SQL macros]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/CREATE-MACRO.html[CREATE MACRO statement reference]
 * link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

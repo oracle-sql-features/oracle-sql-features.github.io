@@ -1,4 +1,5 @@
 = 18c
+:database-versions: 18.3
 
 Oracle Database 18c added new ways to manage temporary data, define table functions, and initialize PL/SQL values.
 

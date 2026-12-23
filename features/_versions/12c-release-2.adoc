@@ -1,4 +1,5 @@
-= 12.2.0.1
+= 12c Release 2
+:database-versions: 12.2.0.1
 
 Oracle Database 12c Release 2 uses the release identifier 12.2.0.1.
 

@@ -1,9 +1,0 @@
-= 23.6
-
-This update lets applications manage a transaction across physical database connections.
-
-== Marquee Features
-
-* Sessionless transactions. Suspend a transaction and resume it on a different physical connection using its transaction identifier.
-
-For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].

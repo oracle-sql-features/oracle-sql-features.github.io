@@ -41,7 +41,7 @@ public class generate_navigation {
         var partialsPath = Paths.get(pwd + "/docs/modules/features/partials").normalize().toAbsolutePath();
 
         var categoriesMap = new TreeMap<String, Set<Feature>>();
-        var versionsMap = new TreeMap<String, Set<Feature>>(generate_navigation::compareVersions);
+        var versionsMap = new LinkedHashMap<String, Set<Feature>>();
 
         SourceFinder sourceFinder = new SourceFinder();
         Files.walkFileTree(featuresPath, sourceFinder);
@@ -57,15 +57,17 @@ public class generate_navigation {
             System.exit(1);
         }
 
-        // copy categories & versions
-        System.out.printf("🛠  Generating categories%n");
-        copyPartials(sourceFinder.categories.values(), "Categories", categoriesPath);
-        System.out.printf("🛠  Generating versions%n");
-        copyPartials(sourceFinder.versions.values(), "Versions", versionsPath);
-
-        // generate include matrix for categories x versions and vice-versa
-        generateIncludes(categoriesPath, sourceFinder.categories, sourceFinder.versions, "categories", "versions");
-        generateIncludes(versionsPath, sourceFinder.versions, sourceFinder.categories, "versions", "categories");
+        var releasesByVersion = new LinkedHashMap<String, Release>();
+        for (Release release : sourceFinder.releases) {
+            versionsMap.put(release.getId(), new TreeSet<>());
+            for (String version : release.versions) {
+                var previous = releasesByVersion.putIfAbsent(version, release);
+                if (previous != null) {
+                    throw new IllegalStateException("Version " + version + " belongs to both "
+                        + previous.getPath() + " and " + release.getPath());
+                }
+            }
+        }
 
         var features = new LinkedHashSet<Feature>();
         for (Map.Entry<String, Path> e : sourceFinder.features.entrySet()) {
@@ -74,16 +76,28 @@ public class generate_navigation {
 
             System.out.printf("➡️  Processing %s%n", page);
             var version = extractAttribute(f, ":database-version:");
+            var release = releasesByVersion.get(version);
+            if (release == null) {
+                throw new IllegalStateException("No release defined for version " + version + " in " + f);
+            }
             var categories = extractAttribute(f, ":database-category:").split(" ");
-            var feature = new Feature(f, version, categories);
+            var feature = new Feature(f, version, release, categories);
             features.add(feature);
 
             for (String category : categories) {
                 categoriesMap.computeIfAbsent(category.toLowerCase(ENGLISH), c -> new TreeSet<>()).add(feature);
             }
 
-            versionsMap.computeIfAbsent(version, v -> new TreeSet<>()).add(feature);
+            versionsMap.get(release.getId()).add(feature);
         }
+
+        System.out.printf("🛠  Generating categories%n");
+        copyPartials(sourceFinder.categories.values(), "Categories", categoriesPath);
+        System.out.printf("🛠  Generating versions%n");
+        copyPartials(sourceFinder.releases, "Versions", versionsPath);
+
+        generateIncludes(categoriesPath, sourceFinder.categories.values(), sourceFinder.releases, "categories", "versions");
+        generateIncludes(versionsPath, sourceFinder.releases, sourceFinder.categories.values(), "versions", "categories");
 
         System.out.printf("🛠  Generating pages%n");
         generateNavigation(categoriesPath, categoriesMap, true);
@@ -91,24 +105,40 @@ public class generate_navigation {
         copyFeatures(features, partialsPath);
     }
 
-    private static void generateIncludes(Path path, Map<String, ? extends Item> outer, Map<String, ? extends Item> inner,
+    private static void generateIncludes(Path path, Collection<? extends Item> outer, Collection<? extends Item> inner,
                                          String outerLabel, String innerLabel) throws IOException {
         var pages = path.resolve("pages");
-        Files.createDirectories(pages);
 
-        for (Item o : outer.values()) {
-            var index = pages.resolve(o.getId().toLowerCase(ENGLISH)).resolve("index.adoc");
-            Files.createDirectories(index.getParent());
-            Files.write(index, ("include::" + outerLabel + ":partial$" + o.getId().toLowerCase(ENGLISH) + ".adoc[]" + lineSeparator()).getBytes(UTF_8));
-            for (Item i : inner.values()) {
-                index = pages.resolve(o.getId().toLowerCase(ENGLISH)).resolve(i.getId().toLowerCase(ENGLISH)).resolve("index.adoc");
-                Files.createDirectories(index.getParent());
-                Files.write(index, ("include::" + innerLabel + ":partial$" + i.getId().toLowerCase(ENGLISH) + ".adoc[]" + lineSeparator()).getBytes(UTF_8));
+        for (Item o : outer) {
+            var outerId = o.getId().toLowerCase(ENGLISH);
+            writeInclude(pages.resolve(outerId).resolve("index.adoc"),
+                outerLabel + ":partial$" + outerId + ".adoc", releaseAliases(o, "", "/index.adoc"));
+
+            for (Item i : inner) {
+                var innerId = i.getId().toLowerCase(ENGLISH);
+                var aliases = o instanceof Release
+                    ? releaseAliases(o, "", "/" + innerId + "/index.adoc")
+                    : releaseAliases(i, outerId + "/", "/index.adoc");
+                writeInclude(pages.resolve(outerId).resolve(innerId).resolve("index.adoc"),
+                    innerLabel + ":partial$" + innerId + ".adoc", aliases);
             }
         }
     }
 
-    private static void generateNavigation(Path path, Map<String, Set<Feature>> data, boolean versions) throws IOException {
+    private static List<String> releaseAliases(Item item, String prefix, String suffix) {
+        if (item instanceof Release) {
+            return ((Release) item).versions.stream().map(version -> prefix + version + suffix).collect(toList());
+        }
+        return List.of();
+    }
+
+    private static void writeInclude(Path page, String target, List<String> aliases) throws IOException {
+        var header = aliases.isEmpty() ? "" : ":page-aliases: " + String.join(", ", aliases) + lineSeparator();
+        Files.createDirectories(page.getParent());
+        Files.writeString(page, header + "include::" + target + "[]" + lineSeparator());
+    }
+
+    private static void generateNavigation(Path path, Map<String, Set<Feature>> data, boolean byCategory) throws IOException {
         StringBuilder indexNav = new StringBuilder("* xref:index.adoc[]");
         indexNav.append(lineSeparator());
 
@@ -148,25 +178,23 @@ public class generate_navigation {
                 // create partial
                 System.out.printf("📝 Generating %s/features/%s%n", normalizedClassifier, featureFilename);
                 var partial = path.resolve("pages/" + normalizedClassifier + "/features/" + featureFilename);
-                Files.createDirectories(partial.getParent());
-                Files.write(partial, ("include::features:partial$" + featureFilename + "[]" + lineSeparator()).getBytes(UTF_8));
+                var aliases = byCategory ? List.<String>of() : List.of(feature.version + "/features/" + featureFilename);
+                writeInclude(partial, "features:partial$" + featureFilename, aliases);
             }
 
-            if (versions) {
-                // versions
-                Map<String, List<Feature>> versionedFeatures = features.stream()
-                    .collect(groupingBy(Feature::getVersion,
-                        () -> new TreeMap<>(generate_navigation::compareVersions), toList()));
+            if (byCategory) {
+                Map<Release, List<Feature>> releasedFeatures = features.stream()
+                    .collect(groupingBy(feature -> feature.release, TreeMap::new, toList()));
 
-                for (Map.Entry<String, List<Feature>> ve : versionedFeatures.entrySet()) {
-                    String version = ve.getKey();
+                for (Map.Entry<Release, List<Feature>> ve : releasedFeatures.entrySet()) {
+                    String release = ve.getKey().getId();
 
-                    System.out.printf("🔖 Generating %s/%s%n", normalizedClassifier, version);
+                    System.out.printf("🔖 Generating %s/%s%n", normalizedClassifier, release);
 
                     indexNav.append("*** xref:")
                         .append(normalizedClassifier)
                         .append("/")
-                        .append(version)
+                        .append(release)
                         .append("/index.adoc[]")
                         .append(lineSeparator());
 
@@ -174,19 +202,19 @@ public class generate_navigation {
                         var featureFilename = feature.path.getFileName().toString();
 
                         indexNav.append("**** xref:").
-                            append(classifier)
+                            append(normalizedClassifier)
                             .append("/")
-                            .append(version)
+                            .append(release)
                             .append("/")
                             .append(featureFilename)
                             .append("[]")
                             .append(lineSeparator());
 
                         // create partial
-                        System.out.printf("📝 Generating %s/%s/%s%n", normalizedClassifier, version, featureFilename);
-                        var partial = path.resolve("pages/" + normalizedClassifier + "/" + version + "/" + featureFilename);
-                        Files.createDirectories(partial.getParent());
-                        Files.write(partial, ("include::features:partial$" + featureFilename + "[]" + lineSeparator()).getBytes(UTF_8));
+                        System.out.printf("📝 Generating %s/%s/%s%n", normalizedClassifier, release, featureFilename);
+                        var partial = path.resolve("pages/" + normalizedClassifier + "/" + release + "/" + featureFilename);
+                        writeInclude(partial, "features:partial$" + featureFilename,
+                            List.of(normalizedClassifier + "/" + feature.version + "/" + featureFilename));
                     }
                 }
             } else {
@@ -225,8 +253,8 @@ public class generate_navigation {
                         // create partial
                         System.out.printf("📝 Generating %s/%s/%s%n", classifier, category, featureFilename);
                         var partial = path.resolve("pages/" + classifier + "/" + category + "/" + featureFilename);
-                        Files.createDirectories(partial.getParent());
-                        Files.write(partial, ("include::features:partial$" + featureFilename + "[]" + lineSeparator()).getBytes(UTF_8));
+                        writeInclude(partial, "features:partial$" + featureFilename,
+                            List.of(feature.version + "/" + category + "/" + featureFilename));
                     }
                 }
             }
@@ -287,16 +315,17 @@ public class generate_navigation {
     }
 
     private static String extractAttribute(Path file, String attributeName) throws IOException {
-        Optional<String> line = Files.lines(file)
-            .filter(s -> s.startsWith(attributeName))
-            .findFirst();
+        Optional<String> line;
+        try (Stream<String> lines = Files.lines(file)) {
+            line = lines.filter(s -> s.startsWith(attributeName)).findFirst();
+        }
 
         if (line.isEmpty()) {
             System.err.printf("❌ Missing %s in %s%n", attributeName, file.toAbsolutePath());
             System.exit(1);
         }
 
-        return line.get().substring(attributeName.length() + 1).trim();
+        return line.get().substring(attributeName.length()).trim();
     }
 
     private static String extractTitle(Path file) {
@@ -329,7 +358,7 @@ public class generate_navigation {
 
     private static class SourceFinder implements FileVisitor<Path> {
         private final Map<String, Category> categories = new TreeMap<>();
-        private final Map<String, Version> versions = new TreeMap<>(generate_navigation::compareVersions);
+        private final Set<Release> releases = new TreeSet<>();
         private final Map<String, Path> features = new LinkedHashMap<>();
         private final Set<Path> duplicates = new LinkedHashSet<>();
         private boolean success = true;
@@ -340,7 +369,7 @@ public class generate_navigation {
         }
 
         @Override
-        public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+        public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
             String filename = file.getFileName().toString();
             if (filename.endsWith(".adoc")) {
                 if (file.getParent().getFileName().toString().equals("_categories")) {
@@ -348,8 +377,9 @@ public class generate_navigation {
                     Category category = new Category(file, id);
                     categories.put(category.getTitle(), category);
                 } else if (file.getParent().getFileName().toString().equals("_versions")) {
-                    String version = filename.substring(0, filename.length() - 5);
-                    versions.put(version, new Version(file, version));
+                    String id = filename.substring(0, filename.length() - 5);
+                    var versions = List.of(extractAttribute(file, ":database-versions:").split("\\s+"));
+                    releases.add(new Release(file, id, versions));
                 } else if (!features.containsKey(filename)) {
                     features.put(filename, file);
                 } else {
@@ -383,12 +413,14 @@ public class generate_navigation {
         private final Path path;
         private final String id;
         private final String version;
+        private final Release release;
         private final String[] categories;
         private final String title;
 
-        private Feature(Path path, String version, String[] categories) {
+        private Feature(Path path, String version, Release release, String[] categories) {
             this.path = path;
             this.version = version;
+            this.release = release;
             this.categories = categories;
             this.title = extractTitle(path);
             var id = path.getFileName().toString();
@@ -411,18 +443,16 @@ public class generate_navigation {
             return path;
         }
 
-        public String getVersion() {
-            return version;
-        }
-
         private String asSummary() {
             StringBuilder b = new StringBuilder("[horizontal]");
             b.append(lineSeparator());
 
             b.append("Version:: ")
                 .append("xref:versions:")
+                .append(release.getId())
+                .append("/index.adoc[] (")
                 .append(version)
-                .append("/index.adoc[]")
+                .append(")")
                 .append(lineSeparator());
 
             b.append("Categories:: ");
@@ -440,7 +470,8 @@ public class generate_navigation {
 
         @Override
         public int compareTo(Feature o) {
-            return title.compareTo(o.title);
+            int order = title.compareTo(o.title);
+            return order == 0 ? id.compareTo(o.id) : order;
         }
     }
 
@@ -476,29 +507,27 @@ public class generate_navigation {
         }
     }
 
-    private static class Version implements Comparable<Version>, Item {
+    private static class Release implements Comparable<Release>, Item {
         private final Path path;
-        private final String version;
+        private final String id;
+        private final List<String> versions;
         private final String title;
 
-        private Version(Path path, String version) {
+        private Release(Path path, String id, List<String> versions) {
             this.path = path;
-            this.version = version;
+            this.id = id;
+            this.versions = versions;
             this.title = extractTitle(path);
         }
 
         @Override
         public String getId() {
-            return version;
+            return id;
         }
 
         @Override
         public Path getPath() {
             return path;
-        }
-
-        public String getVersion() {
-            return version;
         }
 
         @Override
@@ -507,8 +536,9 @@ public class generate_navigation {
         }
 
         @Override
-        public int compareTo(Version o) {
-            return title.compareTo(o.title);
+        public int compareTo(Release o) {
+            int order = compareVersions(versions.get(0), o.versions.get(0));
+            return order == 0 ? id.compareTo(o.id) : order;
         }
     }
 }

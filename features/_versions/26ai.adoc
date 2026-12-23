@@ -1,0 +1,54 @@
+= 26ai
+:database-versions: 23.26.0 23.26.1 23.26.2 23.26.3 23.26.4
+
+This overview covers Oracle AI Database 26ai versions 23.26.0 through 23.26.4.
+
+== Marquee Features
+
+=== 23.26.0
+
+This release adds SQL query features and gives PL/SQL packages control over how they recover from invalidation.
+
+* `GRAPHQL` table function. Run a GraphQL query from SQL and receive the result as JSON.
+* `QUALIFY` clause. Filter rows by analytic results in the same query block.
+* Resettable PL/SQL packages. Allow package state to be initialized again after invalidation.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
+
+=== 23.26.1
+
+This update extends SQL constraints, partition keys, and date calculations.
+
+* SQL assertions. Declare constraints that span multiple rows or tables.
+* Partitioning by expression. Use a SQL expression as a partition key.
+* Calendar functions. Calculate date labels, boundaries, and offsets for standard, fiscal, and retail calendars.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide].
+
+=== 23.26.2
+
+This update gives SQL authors more control over join cardinality, subquery scope, and DML lock waits.
+
+* `JOIN TO ONE`. Raise an error if a join would match more than one row on the right.
+* Nested `WITH` clauses. Define a `WITH` clause inside another factored subquery.
+* DML lock wait controls. Use `WAIT` to limit how long a statement waits for a lock, or `NOWAIT` to fail immediately.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide].
+
+=== 23.26.3
+
+This update extends SQL datetime arithmetic.
+
+* `DATEADD` function. Add or subtract a specified number of time units from a datetime.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_3.html[Oracle New Features Guide].
+
+=== 23.26.4
+
+This update extends SQL for reusable queries and expressions, time-window aggregation, and row locking.
+
+* Simplified table and scalar macros. Use `CREATE MACRO` to define reusable SQL directly as a query or expression.
+* Streaming window table functions. Assign rows to time windows for aggregation with `TUMBLE`, `HOP`, `CUMULATE`, or `SESSIONS`.
+* Row limits for `SELECT FOR UPDATE`. Combine `FETCH FIRST` with `FOR UPDATE` to limit how many rows the query locks.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide].
