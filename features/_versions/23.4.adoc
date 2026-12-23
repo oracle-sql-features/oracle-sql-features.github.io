@@ -1,5 +1,12 @@
 = 23.4
 
-This release includes SQL property graphs, SQL domains, JSON-relational duality views, and AI Vector Search.
+This release expands how applications model, query, and search data in Oracle Database.
 
-link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+== Marquee Features
+
+* SQL property graphs. Match graph patterns over relational tables with `GRAPH_TABLE`.
+* SQL domains. Reuse rules such as constraints and defaults across table columns.
+* JSON-relational duality views. Expose data from relational tables as JSON documents and map permitted document updates back to those tables.
+* AI Vector Search. Store embeddings in `VECTOR` columns and find similar vectors by distance.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].

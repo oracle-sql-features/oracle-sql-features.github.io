@@ -1,5 +1,11 @@
 = 23.26.1
 
-This update adds SQL assertions, partitioning by expression, and calendar functions.
+This update extends SQL constraints, partition keys, and date calculations.
 
-link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]
+== Marquee Features
+
+* SQL assertions. Declare constraints that span multiple rows or tables.
+* Partitioning by expression. Use a SQL expression as a partition key.
+* Calendar functions. Calculate date labels, boundaries, and offsets for standard, fiscal, and retail calendars.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide].

@@ -1,5 +1,10 @@
 = 23.5
 
-This update includes JSON collection tables and the JSON_ID operator.
+This update adds ways to store JSON documents and generate document identifiers.
 
-link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+== Marquee Features
+
+* JSON collection tables. Store documents in a single `DATA` column and generate document IDs when omitted.
+* `JSON_ID` operator. Generate a document identifier as an OID or UUID represented by a SQL `RAW` value.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].

@@ -2,17 +2,11 @@
 
 Welcome to the Oracle SQL Features page.
 
-Here you can learn more about the powerful capabilities of Oracle Database, its SQL and PL/SQL engines and much more. Beginning with Oracle AI Database 26ai the database has been enhanced with Multilingual Engine (MLE), allowing developers to create and run JavaScript code inside the database. Oracle 23.26.4 introduced WebAssembly and added it to the of available languages.
-
-== How to use this guide
-
-The left hand side of this guide contains a hierarchy of **categories** ranging from graph over SQL and PL/SQL to Vector Search to pick from. Each node expands and shows the release where a new feature was introduced. Select _ALL_ to show them all regardless of their release.
-
-If you don't want to navigate by category feel free to use the Versions tree to list features by version. You can drill down further by category, or list _ALL_ features.
+Here you can learn more about the powerful capabilities of Oracle Database, its SQL, PL/SQL and Multilingual engines, and much more.
 
 == Oracle Database's converged architecture
 
-Oracle Database is the #1 multi-model database management system on the market. It is commonly used for traditional
+Oracle Database is the Number One multi-model database management system on the market. It is commonly used for traditional
 and augmented transaction processing, data warehousing, data science exploration and deep learning, streams and event processing,
 operational intelligence and many more.
 

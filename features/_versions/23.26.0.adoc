@@ -1,5 +1,11 @@
 = 23.26.0
 
-This release includes the GraphQL table function, the QUALIFY clause, and resettable PL/SQL packages.
+This release adds SQL query features and gives PL/SQL packages control over how they recover from invalidation.
 
-link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+== Marquee Features
+
+* `GRAPHQL` table function. Run a GraphQL query from SQL and receive the result as JSON.
+* `QUALIFY` clause. Filter rows by analytic results in the same query block.
+* Resettable PL/SQL packages. Allow package state to be initialized again after invalidation.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].

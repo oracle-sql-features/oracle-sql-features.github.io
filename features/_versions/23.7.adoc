@@ -1,5 +1,11 @@
 = 23.7
 
-This update adds time bucketing, materialized expression columns, and the JavaScript foreign function interface.
+This update adds ways to group time-based data, store computed values, and call PL/SQL from JavaScript.
 
-link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
+== Marquee Features
+
+* `TIME_BUCKET` function. Assign a datetime value to a fixed interval relative to an origin.
+* Materialized expression columns. Compute and store the value of an expression when a row is written.
+* JavaScript foreign function interface. Call PL/SQL packages from MLE JavaScript.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide].
