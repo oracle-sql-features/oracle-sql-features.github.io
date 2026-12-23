@@ -1,0 +1,251 @@
+= Automatic Partitions for Hybrid Tables
+:database-version: 23.4
+:database-category: partitioning
+
+[[feature_summary]]
+
+Hybrid partitioned tables can combine external storage with interval range or automatic list partitioning. New partitions created by the automatic strategy are internal.
+
+== Automatic list partitioning
+
+The table starts with an internal partition for `US` and an external partition for `EU`. Inserting `APAC` introduces a region with no partition, so Oracle creates an internal partition for it.
+
+Place a headerless file named `hybrid_eu.csv` in the server directory mapped by the Oracle directory object `ARCHIVE_FILES`. The table owner needs `READ` on that directory. The loader settings in this example disable log, bad, and discard files.
+
+----
+101,EU,125
+----
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE hybrid_list (
+  sale_id NUMBER,
+  region VARCHAR2(10),
+  amount NUMBER
+)
+EXTERNAL PARTITION ATTRIBUTES (
+  TYPE ORACLE_LOADER
+  DEFAULT DIRECTORY archive_files
+  ACCESS PARAMETERS (
+    RECORDS DELIMITED BY NEWLINE
+    NOLOGFILE NOBADFILE NODISCARDFILE
+    FIELDS TERMINATED BY ','
+  )
+)
+PARTITION BY LIST (region) AUTOMATIC (
+  PARTITION p_us VALUES ('US'),
+  PARTITION p_eu VALUES ('EU') EXTERNAL LOCATION ('hybrid_eu.csv')
+);
+
+INSERT INTO hybrid_list VALUES (201, 'US', 180);
+INSERT INTO hybrid_list VALUES (301, 'APAC', 210);
+
+SELECT sale_id, region, amount
+FROM hybrid_list
+ORDER BY sale_id;
+
+SELECT p.partition_name,
+       CASE WHEN x.partition_name IS NULL THEN 'INTERNAL' ELSE 'EXTERNAL' END AS storage
+FROM user_tab_partitions p
+LEFT JOIN user_xternal_tab_partitions x
+  ON x.table_name = p.table_name AND x.partition_name = p.partition_name
+WHERE p.table_name = 'HYBRID_LIST'
+ORDER BY p.partition_position;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Sale 101 is read from the EU CSV. Sale 201 goes into the existing US partition.
+-- Sale 301 introduces APAC. The partition list shows a new SYS_P partition
+-- with INTERNAL storage and confirms that P_EU is still external.
+SQL> CREATE TABLE hybrid_list (
+  2    sale_id NUMBER,
+  3    region VARCHAR2(10),
+  4    amount NUMBER
+  5  )
+  6  EXTERNAL PARTITION ATTRIBUTES (
+  7    TYPE ORACLE_LOADER
+  8    DEFAULT DIRECTORY archive_files
+  9    ACCESS PARAMETERS (
+ 10      RECORDS DELIMITED BY NEWLINE
+ 11      NOLOGFILE NOBADFILE NODISCARDFILE
+ 12      FIELDS TERMINATED BY ','
+ 13    )
+ 14  )
+ 15  PARTITION BY LIST (region) AUTOMATIC (
+ 16    PARTITION p_us VALUES ('US'),
+ 17    PARTITION p_eu VALUES ('EU') EXTERNAL LOCATION ('hybrid_eu.csv')
+ 18  );
+
+Table HYBRID_LIST created.
+
+SQL>
+SQL> INSERT INTO hybrid_list VALUES (201, 'US', 180);
+
+1 row inserted.
+
+SQL> INSERT INTO hybrid_list VALUES (301, 'APAC', 210);
+
+1 row inserted.
+
+SQL>
+SQL> SELECT sale_id, region, amount
+  2  FROM hybrid_list
+  3  ORDER BY sale_id;
+
+   SALE_ID REGION         AMOUNT
+---------- ---------- ----------
+       101 EU                125
+       201 US                180
+       301 APAC              210
+
+3 rows selected.
+
+SQL>
+SQL> SELECT p.partition_name,
+  2         CASE WHEN x.partition_name IS NULL THEN 'INTERNAL' ELSE 'EXTERNAL' END AS storage
+  3  FROM user_tab_partitions p
+  4  LEFT JOIN user_xternal_tab_partitions x
+  5    ON x.table_name = p.table_name AND x.partition_name = p.partition_name
+  6  WHERE p.table_name = 'HYBRID_LIST'
+  7  ORDER BY p.partition_position;
+
+PARTITION_NAME       STORAGE
+-------------------- --------
+P_US                 INTERNAL
+P_EU                 EXTERNAL
+SYS_P933             INTERNAL
+
+3 rows selected.
+
+----
+
+== Interval range partitioning
+
+The external `P_ARCHIVE` partition covers dates before January 1, 2026. The internal `P_JAN` partition covers January, and its exclusive upper bound of February 1 is the transition point for monthly intervals. An insert dated February 14 creates the internal partition for February.
+
+Place the following headerless `archive.csv` in the server directory mapped by `ARCHIVE_FILES`. The loader's explicit date mask matches the CSV format.
+
+----
+101,2025-11-15
+102,2025-12-31
+----
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE hybrid_interval (id NUMBER, event_date DATE)
+EXTERNAL PARTITION ATTRIBUTES (
+  TYPE ORACLE_LOADER
+  DEFAULT DIRECTORY archive_files
+  ACCESS PARAMETERS (
+    RECORDS DELIMITED BY NEWLINE
+    NOLOGFILE NOBADFILE NODISCARDFILE
+    FIELDS TERMINATED BY ','
+    (id CHAR(20), event_date CHAR(10) DATE_FORMAT DATE MASK "YYYY-MM-DD")
+  )
+)
+PARTITION BY RANGE (event_date) INTERVAL (INTERVAL '1' MONTH) (
+  PARTITION p_archive VALUES LESS THAN (DATE '2026-01-01')
+    EXTERNAL LOCATION ('archive.csv'),
+  PARTITION p_jan VALUES LESS THAN (DATE '2026-02-01')
+);
+
+INSERT INTO hybrid_interval VALUES (201, DATE '2026-01-15');
+INSERT INTO hybrid_interval VALUES (301, DATE '2026-02-14');
+
+SELECT id, TO_CHAR(event_date, 'YYYY-MM-DD') AS event_date
+FROM hybrid_interval
+ORDER BY event_date, id;
+
+SELECT p.partition_name,
+       CASE WHEN x.partition_name IS NULL THEN 'INTERNAL' ELSE 'EXTERNAL' END AS storage,
+       p.interval AS interval_generated
+FROM user_tab_partitions p
+LEFT JOIN user_xternal_tab_partitions x
+  ON x.table_name = p.table_name AND x.partition_name = p.partition_name
+WHERE p.table_name = 'HYBRID_INTERVAL'
+ORDER BY p.partition_position;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- IDs 101 and 102 are read from archive.csv through the external partition.
+-- The January insert uses P_JAN. The February insert creates a new SYS_P partition.
+-- INTERNAL and INTERVAL_GENERATED = YES show how Oracle created that partition.
+SQL> CREATE TABLE hybrid_interval (id NUMBER, event_date DATE)
+  2  EXTERNAL PARTITION ATTRIBUTES (
+  3    TYPE ORACLE_LOADER
+  4    DEFAULT DIRECTORY archive_files
+  5    ACCESS PARAMETERS (
+  6      RECORDS DELIMITED BY NEWLINE
+  7      NOLOGFILE NOBADFILE NODISCARDFILE
+  8      FIELDS TERMINATED BY ','
+  9      (id CHAR(20), event_date CHAR(10) DATE_FORMAT DATE MASK "YYYY-MM-DD")
+ 10    )
+ 11  )
+ 12  PARTITION BY RANGE (event_date) INTERVAL (INTERVAL '1' MONTH) (
+ 13    PARTITION p_archive VALUES LESS THAN (DATE '2026-01-01')
+ 14      EXTERNAL LOCATION ('archive.csv'),
+ 15    PARTITION p_jan VALUES LESS THAN (DATE '2026-02-01')
+ 16  );
+
+Table HYBRID_INTERVAL created.
+
+SQL>
+SQL> INSERT INTO hybrid_interval VALUES (201, DATE '2026-01-15');
+
+1 row inserted.
+
+SQL> INSERT INTO hybrid_interval VALUES (301, DATE '2026-02-14');
+
+1 row inserted.
+
+SQL>
+SQL> SELECT id, TO_CHAR(event_date, 'YYYY-MM-DD') AS event_date
+  2  FROM hybrid_interval
+  3  ORDER BY event_date, id;
+
+        ID EVENT_DATE
+---------- ----------
+       101 2025-11-15
+       102 2025-12-31
+       201 2026-01-15
+       301 2026-02-14
+
+4 rows selected.
+
+SQL>
+SQL> SELECT p.partition_name,
+  2         CASE WHEN x.partition_name IS NULL THEN 'INTERNAL' ELSE 'EXTERNAL' END AS storage,
+  3         p.interval AS interval_generated
+  4  FROM user_tab_partitions p
+  5  LEFT JOIN user_xternal_tab_partitions x
+  6    ON x.table_name = p.table_name AND x.partition_name = p.partition_name
+  7  WHERE p.table_name = 'HYBRID_INTERVAL'
+  8  ORDER BY p.partition_position;
+
+PARTITION_NAME       STORAGE  INTERVAL_GENERATED
+-------------------- -------- ------------------
+P_ARCHIVE            EXTERNAL NO
+P_JAN                INTERNAL NO
+SYS_P935             INTERNAL YES
+
+3 rows selected.
+
+----
+
+== Benefits
+
+Retain archived data in external storage while letting new arrivals create database-managed partitions.
+
+== Further information
+
+* Availability: Offerings that include or are licensed for Oracle Partitioning
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vldbg/partition-admin.html[Creating hybrid partitioned tables]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

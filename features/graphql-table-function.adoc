@@ -1,0 +1,48 @@
+= GRAPHQL SQL Table Function
+:database-version: 23.26.0
+:database-category: graph json
+
+[[feature_summary]]
+
+The `GRAPHQL` table function accepts GraphQL query text and returns a `DATA` column of type `JSON`.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE gql_team (team_id NUMBER PRIMARY KEY, name VARCHAR2(20));
+INSERT INTO gql_team VALUES (1, 'Falcons');
+SELECT JSON_SERIALIZE(data RETURNING VARCHAR2(80)) AS team_json
+FROM GRAPHQL('query { gql_team { id: team_id name } }');
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The JSON result contains the requested name and uses id as the alias for team_id.
+SQL> CREATE TABLE gql_team (team_id NUMBER PRIMARY KEY, name VARCHAR2(20));
+
+Table GQL_TEAM created.
+
+SQL>     INSERT INTO gql_team VALUES (1, 'Falcons');
+
+1 row inserted.
+
+SQL>     SELECT JSON_SERIALIZE(data RETURNING VARCHAR2(80)) AS team_json
+  2      FROM GRAPHQL('query { gql_team { id: team_id name } }');
+
+TEAM_JSON
+------------------------------------------------
+{"id":1,"name":"Falcons"}
+
+1 row selected.
+----
+
+== Benefits
+
+Project relational data as JSON using a GraphQL selection directly within SQL.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/gphql/graphql-table-function.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

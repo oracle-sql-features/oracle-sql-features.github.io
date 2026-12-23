@@ -1,0 +1,5 @@
+= Performance
+
+These features help diagnose execution plans, profile application code, or improve the throughput of database workloads.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/tgsql/index.html[Oracle documentation]

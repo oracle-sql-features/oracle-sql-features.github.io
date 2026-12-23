@@ -1,0 +1,5 @@
+= Vector Search
+
+Oracle AI Vector Search stores embeddings and uses vector distance and indexes to find similar data.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/index.html[Oracle documentation]

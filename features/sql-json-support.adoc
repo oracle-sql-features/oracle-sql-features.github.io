@@ -1,0 +1,73 @@
+= SQL/JSON Storage and Querying
+:database-version: 12.1.0.2
+:database-category: sql
+
+[[feature_summary]]
+
+Oracle Database 12.1.0.2 can store JSON documents in `VARCHAR2`, `CLOB`, or `BLOB` columns and validate them with an `IS JSON` check constraint.
+Use `JSON_VALUE` to extract a scalar, `JSON_QUERY` for an object or array, and `JSON_TABLE` to expose JSON fields as relational columns.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE product_documents (
+  payload VARCHAR2(4000) CHECK (payload IS JSON)
+);
+
+INSERT INTO product_documents
+VALUES ('{"name":"Notebook","stock":7,"tags":["office","paper"]}');
+
+INSERT INTO product_documents
+VALUES ('this is not valid json');
+
+SELECT JSON_VALUE(payload, '$.name') AS product_name,
+       JSON_VALUE(payload, '$.stock' RETURNING NUMBER) AS stock
+FROM product_documents;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE product_documents (
+  2    payload VARCHAR2(4000) CHECK (payload IS JSON)
+  3  );
+
+Table PRODUCT_DOCUMENTS created.
+
+SQL> -- insert valid JSON document
+SQL> INSERT INTO product_documents
+  2  VALUES ('{"name":"Notebook","stock":7,"tags":["office","paper"]}');
+
+1 row inserted.
+
+SQL> -- the check constraint prevents you from entering invalid JSON
+SQL> INSERT INTO product_documents
+  2  VALUES ('this is not valid json');  2
+INSERT INTO product_documents
+*
+ERROR at line 1:
+ORA-02290: check constraint (GERALD.SYS_C008937) violated
+
+SQL>
+-- JSON_VALUE extracts the product name as text and the stock count as a NUMBER.
+SQL> SELECT JSON_VALUE(payload, '$.name') AS product_name,
+  2         JSON_VALUE(payload, '$.stock' RETURNING NUMBER) AS stock
+  3  FROM product_documents;
+
+PRODUCT_NAME              STOCK
+-------------------- ----------
+Notebook                      7
+
+1 row selected.
+----
+
+== Benefits
+
+Store flexible documents alongside relational data and query their fields with SQL. Check constraints let the database enforce JSON syntax on writes.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/database/121/ADXDB/json.htm[Documentation]
+* link:https://docs.oracle.com/database/121/SQLRF/release_changes.htm[SQL Language Reference changes in 12.1.0.2]

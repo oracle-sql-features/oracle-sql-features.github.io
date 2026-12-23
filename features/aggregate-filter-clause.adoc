@@ -1,0 +1,50 @@
+= FILTER for Aggregate and Analytic Functions
+:database-version: 23.26.1
+:database-category: sql
+
+[[feature_summary]]
+
+The aggregate `FILTER (WHERE ...)` clause selects the rows a specific aggregate receives. Other aggregates in the query can use different filters.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH sales(region, amount) AS (
+  VALUES
+    ('North', 10),
+    ('South', 20)
+)
+SELECT SUM(amount) AS all_sales,
+       SUM(amount) FILTER (WHERE region = 'North') AS north_sales
+FROM sales;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The total includes both rows, while the filtered sum includes only North.
+SQL> WITH sales(region, amount) AS (
+  2    VALUES
+  3      ('North', 10),
+  4      ('South', 20)
+  5  )
+  6  SELECT SUM(amount) AS all_sales,
+  7         SUM(amount) FILTER (WHERE region = 'North') AS north_sales
+  8* FROM sales;
+
+   ALL_SALES    NORTH_SALES
+____________ ______________
+          30             10
+
+1 row selected.
+----
+
+== Benefits
+
+Calculate several conditional totals in one query without repeating CASE expressions.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Aggregate-Functions.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]

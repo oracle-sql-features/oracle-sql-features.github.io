@@ -1,0 +1,49 @@
+= JSON_OBJECT with Inferred Key Names
+:database-version: 19.3
+:database-category: json
+
+[[feature_summary]]
+
+In Oracle Database 19c, `JSON_OBJECT` can derive JSON keys from SQL column names. Pass column identifiers directly when the keys should match the columns, or use explicit key-value entries when you need different names.
+
+For individually listed columns, Oracle uses the spelling and case from the SQL expression to name the JSON key. In `JSON_OBJECT(*)`, keys come from the column names in the row source. In this example those names are uppercase because the common table expression declares unquoted identifiers.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH products (product_id, label) AS (
+  SELECT 1, 'Notebook' FROM dual
+)
+SELECT JSON_OBJECT(product_id, Label RETURNING VARCHAR2(50)) AS named_columns,
+       JSON_OBJECT(* RETURNING VARCHAR2(50)) AS all_columns
+FROM products;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The named list yields product_id and Label. The wildcard yields PRODUCT_ID and LABEL.
+SQL> WITH products (product_id, label) AS (
+  2    SELECT 1, 'Notebook' FROM dual
+  3  )
+  4  SELECT JSON_OBJECT(product_id, Label RETURNING VARCHAR2(50)) AS named_columns,
+  5         JSON_OBJECT(* RETURNING VARCHAR2(50)) AS all_columns
+  6  FROM products;
+
+NAMED_COLUMNS                                      ALL_COLUMNS
+-------------------------------------------------- --------------------------------------------------
+{"product_id":1,"Label":"Notebook"}                {"PRODUCT_ID":1,"LABEL":"Notebook"}
+
+1 row selected.
+
+----
+
+== Benefits
+
+Generate documents from query results with less repetition. Listing the columns individually lets you choose which fields to include and control the case of the keys.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/JSON_OBJECT.html[JSON_OBJECT reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/application-development.html[Oracle New Features Guide]

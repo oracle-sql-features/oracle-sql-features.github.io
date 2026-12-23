@@ -1,0 +1,82 @@
+= Change an Existing Table’s Partitioning Scheme
+:database-version: 18.3
+:database-category: partitioning
+
+[[feature_summary]]
+
+`ALTER TABLE ... MODIFY PARTITION BY` can change the partitioning method of a partitioned table. `ONLINE` allows concurrent DML for supported transformations.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE repartition (
+  order_id NUMBER PRIMARY KEY,
+  order_date DATE,
+  customer_id NUMBER
+) PARTITION BY HASH (customer_id) PARTITIONS 2;
+
+SELECT partitioning_type, subpartitioning_type
+FROM user_part_tables WHERE table_name = 'REPARTITION';
+
+ALTER TABLE repartition MODIFY
+  PARTITION BY RANGE (order_date)
+  INTERVAL (INTERVAL '1' MONTH)
+  SUBPARTITION BY HASH (customer_id) SUBPARTITIONS 2
+  (PARTITION p_before_feb VALUES LESS THAN (DATE '2026-02-01')) ONLINE;
+
+SELECT partitioning_type, subpartitioning_type
+FROM user_part_tables WHERE table_name = 'REPARTITION';
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The dictionary changes from HASH with no subpartitions to RANGE with HASH subpartitions.
+SQL> CREATE TABLE repartition (
+  2        order_id NUMBER PRIMARY KEY,
+  3        order_date DATE,
+  4        customer_id NUMBER
+  5      ) PARTITION BY HASH (customer_id) PARTITIONS 2;
+
+Table REPARTITION created.
+
+SQL>
+SQL>     SELECT partitioning_type, subpartitioning_type
+  2      FROM user_part_tables WHERE table_name = 'REPARTITION';
+
+PARTITION SUBPARTIT
+--------- ---------
+HASH      NONE
+
+1 row selected.
+
+SQL>
+SQL>     ALTER TABLE repartition MODIFY
+  2        PARTITION BY RANGE (order_date)
+  3        INTERVAL (INTERVAL '1' MONTH)
+  4        SUBPARTITION BY HASH (customer_id) SUBPARTITIONS 2
+  5        (PARTITION p_before_feb VALUES LESS THAN (DATE '2026-02-01')) ONLINE;
+
+Table REPARTITION altered.
+
+SQL>
+SQL>     SELECT partitioning_type, subpartitioning_type
+  2      FROM user_part_tables WHERE table_name = 'REPARTITION';
+
+PARTITION SUBPARTIT
+--------- ---------
+RANGE     HASH
+
+1 row selected.
+----
+
+== Benefits
+
+Adapt the physical layout to an evolving workload without requiring application SQL to change.
+
+== Further information
+
+* Availability: Offerings that include or are licensed for Oracle Partitioning
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/ALTER-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

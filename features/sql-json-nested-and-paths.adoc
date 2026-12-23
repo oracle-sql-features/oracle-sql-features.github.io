@@ -1,0 +1,84 @@
+= SQL/JSON NESTED and Path Expressions
+:database-version: 19.3
+:database-category: json
+
+[[feature_summary]]
+
+The SQL `NESTED` clause introduced in 19c is shorthand for a left outer join to `JSON_TABLE`. It projects JSON fields as SQL columns while keeping relational rows whose JSON column is `NULL`.
+
+The first query uses `NESTED PATH '$.items[*]'` inside `COLUMNS` to return one row per item in the array. Oracle derives the paths for `sku` and `qty` from the column names as written. Use an explicit `PATH` when the SQL column name and the JSON key differ.
+
+The second query uses a descendant step (`..sku`) to find `sku` fields at different depths, and an `in` predicate to keep only the listed values. `WITH ARRAY WRAPPER` collects the matches into a JSON array.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH orders (order_id, payload) AS (
+  SELECT 101, '{"items":[{"sku":"A10","qty":2},{"sku":"B20","qty":1}]}' FROM dual
+  UNION ALL
+  SELECT 102, CAST(NULL AS VARCHAR2(100)) FROM dual
+)
+SELECT order_id, sku, qty
+FROM orders NESTED payload COLUMNS (
+  NESTED PATH '$.items[*]' COLUMNS (sku VARCHAR2(10), qty NUMBER)
+)
+ORDER BY order_id, sku;
+
+SELECT JSON_QUERY(
+         '{"primary":{"sku":"A10"},"related":[{"sku":"B20"},{"sku":"C30"}]}',
+         '$..sku?(@ in ("A10", "C30"))'
+         RETURNING VARCHAR2(30) WITH ARRAY WRAPPER ERROR ON ERROR
+       ) AS matching_skus
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Order 101 has two items. Order 102 stays in the result with NULL item columns.
+-- The descendant path finds eligible SKUs under both primary and related.
+SQL> WITH orders (order_id, payload) AS (
+  2    SELECT 101, '{"items":[{"sku":"A10","qty":2},{"sku":"B20","qty":1}]}' FROM dual
+  3    UNION ALL
+  4    SELECT 102, CAST(NULL AS VARCHAR2(100)) FROM dual
+  5  )
+  6  SELECT order_id, sku, qty
+  7  FROM orders NESTED payload COLUMNS (
+  8    NESTED PATH '$.items[*]' COLUMNS (sku VARCHAR2(10), qty NUMBER)
+  9  )
+ 10  ORDER BY order_id, sku;
+
+  ORDER_ID SKU               QTY
+---------- ---------- ----------
+       101 A10                 2
+       101 B20                 1
+       102 (null)     (null)
+
+3 rows selected.
+
+SQL>
+SQL> SELECT JSON_QUERY(
+  2           '{"primary":{"sku":"A10"},"related":[{"sku":"B20"},{"sku":"C30"}]}',
+  3           '$..sku?(@ in ("A10", "C30"))'
+  4           RETURNING VARCHAR2(30) WITH ARRAY WRAPPER ERROR ON ERROR
+  5         ) AS matching_skus
+  6  FROM dual;
+
+MATCHING_SKUS
+------------------------------
+["A10","C30"]
+
+1 row selected.
+
+----
+
+== Benefits
+
+Flatten JSON arrays for reports alongside ordinary relational columns, and match fields at variable depths without listing every possible path.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/function-JSON_TABLE.html[JSON_TABLE and the SQL NESTED clause]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/json-path-expressions.html[SQL/JSON path expressions]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/application-development.html[Oracle New Features Guide]

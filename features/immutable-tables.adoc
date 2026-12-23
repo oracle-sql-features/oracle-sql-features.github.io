@@ -1,0 +1,61 @@
+= Immutable Tables
+:database-version: 21.3
+:database-category: security sql
+
+[[feature_summary]]
+
+An immutable table accepts inserts and enforces a retention period before rows can be deleted. Table-level settings also govern when the table can be dropped.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE IMMUTABLE TABLE immutable (entry_id NUMBER, payload VARCHAR2(20))
+  NO DROP UNTIL 0 DAYS IDLE
+  NO DELETE UNTIL 16 DAYS AFTER INSERT;
+INSERT INTO immutable VALUES (1, 'original');
+SELECT entry_id, payload FROM immutable;
+UPDATE immutable SET payload = 'edited' WHERE entry_id = 1;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The row is readable, and the attempted update is rejected by the immutable table.
+SQL> CREATE IMMUTABLE TABLE immutable (entry_id NUMBER, payload VARCHAR2(20))
+  2    NO DROP UNTIL 0 DAYS IDLE
+  3    NO DELETE UNTIL 16 DAYS AFTER INSERT;
+
+Immutable TABLE created.
+
+SQL> INSERT INTO immutable VALUES (1, 'original');
+
+1 row inserted.
+
+SQL> SELECT entry_id, payload FROM immutable;
+
+  ENTRY_ID PAYLOAD
+---------- --------------------
+         1 original
+
+1 row selected.
+
+SQL> UPDATE immutable SET payload = 'edited' WHERE entry_id = 1;
+
+Error starting at line : 14
+In command -
+UPDATE immutable SET payload = 'edited' WHERE entry_id = 1
+Error at Command Line : 14 Column : 8
+Error report -
+SQL Error: ORA-05715: operation not allowed on the blockchain or immutable table
+Help: https://docs.oracle.com/error-help/db/ora-05715/
+----
+
+== Benefits
+
+Protect append-only records from ordinary updates and premature deletion.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/CREATE-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

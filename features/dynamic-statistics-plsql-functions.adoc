@@ -1,0 +1,79 @@
+= Dynamic Statistics for PL/SQL Table Functions
+:database-version: 23.8
+:database-category: plsql performance
+
+[[feature_summary]]
+
+Dynamic statistics can improve the row estimates of eligible PL/SQL table functions. Preferences can be configured at the function or database level.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE FUNCTION generate_n(n NUMBER) RETURN SYS.ODCINUMBERLIST PIPELINED AS
+BEGIN
+  FOR i IN 1..n LOOP
+    PIPE ROW (i);
+  END LOOP;
+  RETURN;
+END;
+/
+EXEC DBMS_STATS.SET_PLSQL_PREFS(USER, NULL, 'GENERATE_N', 'DYNAMIC_STATS', 'ON')
+EXPLAIN PLAN SET STATEMENT_ID = 'DYNAMIC_STATS' FOR
+  SELECT * FROM generate_n(10);
+SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'DYNAMIC_STATS'));
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The plan reports the cardinality estimate for the pipelined function after setting its preference.
+SQL> CREATE FUNCTION generate_n(n NUMBER) RETURN SYS.ODCINUMBERLIST PIPELINED AS
+  2      BEGIN
+  3        FOR i IN 1..n LOOP
+  4          PIPE ROW (i);
+  5        END LOOP;
+  6        RETURN;
+  7      END;
+  8  /
+
+Function GENERATE_N compiled
+
+SQL>     EXEC DBMS_STATS.SET_PLSQL_PREFS(USER, NULL, 'GENERATE_N', 'DYNAMIC_STATS', 'ON')
+
+PL/SQL procedure successfully completed.
+
+SQL>     EXPLAIN PLAN SET STATEMENT_ID = 'DYNAMIC_STATS' FOR
+  2        SELECT * FROM generate_n(10);
+
+Explained.
+
+SQL>     SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'DYNAMIC_STATS'));
+
+PLAN_TABLE_OUTPUT
+___________________________________________________________________________________________________
+Plan hash value: 651408684
+
+------------------------------------------------------------------------------------------------
+| Id  | Operation                         | Name       | Rows  | Bytes | Cost (%CPU)| Time     |
+------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                  |            |    10 |    20 |    11   (0)| 00:00:01 |
+|   1 |  COLLECTION ITERATOR PICKLER FETCH| GENERATE_N |    10 |    20 |    11   (0)| 00:00:01 |
+------------------------------------------------------------------------------------------------
+
+Note
+-----
+   - dynamic statistics used: dynamic sampling (level=2)
+
+12 rows selected.
+
+----
+
+== Benefits
+
+Give the optimizer better cardinality estimates for join order and access path selection.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_STATS.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

@@ -1,0 +1,46 @@
+= TIME_BUCKET Function
+:database-version: 23.7
+:database-category: sql
+
+[[feature_summary]]
+
+`TIME_BUCKET` places a datetime in a fixed interval relative to an origin. Its optional boundary argument can return the start or end of the bucket.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT TO_CHAR(TIME_BUCKET(
+         DATE '2026-01-21' + 7/1440, INTERVAL '5' MINUTE,
+         DATE '2026-01-21'), 'HH24:MI') AS bucket_start,
+       TO_CHAR(TIME_BUCKET(
+         DATE '2026-01-21' + 7/1440, INTERVAL '5' MINUTE,
+         DATE '2026-01-21', END), 'HH24:MI') AS bucket_end;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- 00:07 falls in the five-minute bucket that starts at 00:05 and ends at 00:10.
+SQL> SELECT TO_CHAR(TIME_BUCKET(
+  2               DATE '2026-01-21' + 7/1440, INTERVAL '5' MINUTE,
+  3               DATE '2026-01-21'), 'HH24:MI') AS bucket_start,
+  4             TO_CHAR(TIME_BUCKET(
+  5               DATE '2026-01-21' + 7/1440, INTERVAL '5' MINUTE,
+  6               DATE '2026-01-21', END), 'HH24:MI') AS bucket_end;
+
+BUCKET_START    BUCKET_END
+_______________ _____________
+00:05           00:10
+
+1 row selected.
+----
+
+== Benefits
+
+Group event timestamps on aligned boundaries for reporting and analysis.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/time_bucket-datetime.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

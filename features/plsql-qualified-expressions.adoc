@@ -1,0 +1,55 @@
+= PL/SQL Qualified Expressions
+:database-version: 18.3
+:database-category: plsql
+
+[[feature_summary]]
+
+A qualified expression initializes a PL/SQL value using its type name. A record can use named associations, and an associative array can use explicit indexes.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+DECLARE
+  TYPE item_record IS RECORD (id NUMBER, label VARCHAR2(20));
+  TYPE labels IS TABLE OF VARCHAR2(20) INDEX BY PLS_INTEGER;
+  item item_record := item_record(id => 7, label => 'Notebook');
+  names labels := labels(2 => 'Pencil', 5 => 'Pen');
+BEGIN
+  DBMS_OUTPUT.PUT_LINE(item.id || ' ' || item.label);
+  DBMS_OUTPUT.PUT_LINE(names(5));
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The record starts with ID 7 and label Notebook, and the sparse array has Pen at index 5.
+SQL> SET SERVEROUTPUT ON
+SQL>     DECLARE
+  2        TYPE item_record IS RECORD (id NUMBER, label VARCHAR2(20));
+  3        TYPE labels IS TABLE OF VARCHAR2(20) INDEX BY PLS_INTEGER;
+  4        item item_record := item_record(id => 7, label => 'Notebook');
+  5        names labels := labels(2 => 'Pencil', 5 => 'Pen');
+  6      BEGIN
+  7        DBMS_OUTPUT.PUT_LINE(item.id || ' ' || item.label);
+  8        DBMS_OUTPUT.PUT_LINE(names(5));
+  9      END;
+ 10  /
+7 Notebook
+Pen
+
+
+PL/SQL procedure successfully completed.
+----
+
+== Benefits
+
+Initialize structured values in a single declaration instead of assigning fields and elements individually.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/lnpls/plsql-collections-and-records.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

@@ -12,6 +12,7 @@ tmp/
 .DS_Store
 package-lock.json
 node_modules
+.npmrc
 
 **/nav.adoc
 **/docs/modules/categories/

@@ -1,0 +1,52 @@
+= PL/SQL JSON Object Types
+:database-version: 12.2.0.1
+:database-category: plsql
+
+[[feature_summary]]
+
+PL/SQL can parse a JSON document into an in-memory object, read or update fields, and serialize the result.
+The principal types are `JSON_ELEMENT_T`, `JSON_OBJECT_T`, `JSON_ARRAY_T`, and `JSON_SCALAR_T`.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+
+DECLARE
+  invoice JSON_OBJECT_T := JSON_OBJECT_T.parse('{"subtotal":40}');
+BEGIN
+  invoice.put('tax', invoice.get_number('subtotal') * 0.25);
+  DBMS_OUTPUT.PUT_LINE(invoice.to_string());
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> SET SERVEROUTPUT ON
+SQL>
+SQL> DECLARE
+  2    invoice JSON_OBJECT_T := JSON_OBJECT_T.parse('{"subtotal":40}');
+  3  BEGIN
+  4    invoice.put('tax', invoice.get_number('subtotal') * 0.25);
+  5    DBMS_OUTPUT.PUT_LINE(invoice.to_string());
+  6  END;
+  7  /
+-- The serialized JSON preserves subtotal and includes tax, calculated as 25% of 40.
+{"subtotal":40,"tax":10}
+
+
+PL/SQL procedure successfully completed.
+----
+
+== Benefits
+
+Manipulate JSON in stored PL/SQL using typed accessors and update methods. Serialize the result when it needs to be stored or sent to a client.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/adjsn/overview-of-pl-sql-object-types-for-json.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/adjsn/changes.html[JSON Developer’s Guide changes in 12.2]

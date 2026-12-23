@@ -1,0 +1,40 @@
+= DATEDIFF and TIMESTAMPDIFF
+:database-version: 23.26.1
+:database-category: sql
+
+[[feature_summary]]
+
+`DATEDIFF` and its synonym `TIMESTAMPDIFF` count boundaries of a specified datetime unit between two values.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT DATEDIFF(MONTH, DATE '2025-01-31', DATE '2025-02-01') AS month_boundary,
+       TIMESTAMPDIFF(MINUTE, TIMESTAMP '2025-02-01 10:00:00',
+                     TIMESTAMP '2025-02-01 10:05:00') AS minutes;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The dates cross one month boundary, and the timestamps cross five minute boundaries.
+SQL> SELECT DATEDIFF(MONTH, DATE '2025-01-31', DATE '2025-02-01') AS month_boundary,
+  2         TIMESTAMPDIFF(MINUTE, TIMESTAMP '2025-02-01 10:00:00',
+  3*                      TIMESTAMP '2025-02-01 10:05:00') AS minutes;
+
+   MONTH_BOUNDARY    MINUTES
+_________________ __________
+                1          5
+
+1 row selected.
+----
+
+== Benefits
+
+Compare dates in reporting units such as months or years without converting intervals manually.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/datediff.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]

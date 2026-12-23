@@ -1,0 +1,72 @@
+= Mapping JSON and SQL Object Types
+:database-version: 19.3
+:database-category: json
+
+[[feature_summary]]
+
+Oracle Database 19c can map JSON data to and from user-defined SQL object types. `JSON_VALUE` with `RETURNING delivery_address` converts the selected JSON object into a SQL object, matching field names to attribute names and converting values to the declared SQL types. The name matching is case-insensitive by default.
+
+Use ordinary SQL object attribute references to access the result. Passing the object to `JSON_OBJECT` then produces a JSON document with keys derived from the SQL attributes. The type in the example uses unquoted attribute names, so the generated keys are uppercase. The example creates the type in your schema and requires `CREATE TYPE`.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TYPE delivery_address AS OBJECT (
+  city VARCHAR2(20),
+  postal_code VARCHAR2(10)
+);
+/
+
+WITH decoded AS (
+  SELECT JSON_VALUE('{"city":"Paris","postal_code":"75001"}', '$'
+                    RETURNING delivery_address ERROR ON ERROR) AS address
+  FROM dual
+)
+SELECT d.address.city AS city,
+       d.address.postal_code AS postcode,
+       JSON_OBJECT(d.address RETURNING VARCHAR2(60)) AS document
+FROM decoded d;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- JSON_VALUE constructs a DELIVERY_ADDRESS object. SQL reads its two attributes,
+-- and JSON_OBJECT turns that object back into a document with uppercase keys.
+SQL> CREATE TYPE delivery_address AS OBJECT (
+  2    city VARCHAR2(20),
+  3    postal_code VARCHAR2(10)
+  4  );
+  5  /
+
+Type DELIVERY_ADDRESS compiled
+
+SQL>
+SQL> WITH decoded AS (
+  2    SELECT JSON_VALUE('{"city":"Paris","postal_code":"75001"}', '$'
+  3                      RETURNING delivery_address ERROR ON ERROR) AS address
+  4    FROM dual
+  5  )
+  6  SELECT d.address.city AS city,
+  7         d.address.postal_code AS postcode,
+  8         JSON_OBJECT(d.address RETURNING VARCHAR2(60)) AS document
+  9  FROM decoded d;
+
+CITY                 POSTCODE   DOCUMENT
+-------------------- ---------- ------------------------------------------------------------
+Paris                75001      {"CITY":"Paris","POSTAL_CODE":"75001"}
+
+1 row selected.
+
+----
+
+== Benefits
+
+Reuse a SQL type to describe the fields and types expected by database code, while still accepting and returning JSON documents.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/function-JSON_VALUE.html[JSON_VALUE and user-defined object types]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/JSON_OBJECT.html[JSON_OBJECT reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/application-development.html[Oracle New Features Guide]

@@ -1,0 +1,67 @@
+= Database Time Zone for System Time Functions
+:database-version: 23.5
+:database-category: sql
+
+[[feature_summary]]
+
+`TIME_AT_DBTIMEZONE` controls whether time-dependent operations use the database host's time zone or the pluggable database's time zone. You can set it for an individual pluggable database (PDB) inside a container database (CDB).
+
+== Why this matters when consolidating databases
+
+Before consolidation, applications on separate database servers could rely on each server's local time zone. After moving those databases into PDBs in one CDB, they share the database host. With the default behavior, `SYSDATE` and `SYSTIMESTAMP` in all those PDBs use the host's time zone, even when the PDBs have different `DBTIMEZONE` values.
+
+Suppose a shared host runs in UTC and serves an order system in New York and a billing system in Berlin. At 01:30 UTC on January 15, it is still 20:30 on January 14 in New York and already 02:30 on January 15 in Berlin. A New York batch that uses `TRUNC(SYSDATE)` to decide which orders belong to today could advance to the next business date too early. Configuring the New York PDB to use its own time zone lets the existing query keep its local midnight boundary on the shared host.
+
+== Choose the scope
+
+`DBTIMEZONE` identifies the database time zone in the current PDB. `TIME_AT_DBTIMEZONE` determines which operations use it.
+
+[cols="1,3",options="header"]
+|===
+|Value |Behavior
+
+|`OFF` (default)
+|Time-dependent operations use the host time zone that was in effect when the database started. Keep this setting for workloads that rely on host time.
+
+|`USER_SQL`
+|`SYSDATE` and `SYSTIMESTAMP` use the PDB's `DBTIMEZONE`. Other time-dependent database operations continue to use host time. This is useful when existing application SQL needs the PDB's local date and time.
+
+|`DATABASE`
+|Time-dependent database operations use the PDB's `DBTIMEZONE`. This extends the setting beyond the two SQL functions to operations such as scheduling, materialized view refresh, and Flashback. Choose this scope when the PDB's operational time behavior should follow its own time zone too.
+|===
+
+`SYSDATE` returns the local date and clock time as an Oracle `DATE`. `SYSTIMESTAMP` also carries the time zone offset. For the connected user's session time zone, use `CURRENT_DATE` or `CURRENT_TIMESTAMP`.
+
+== Check the behavior in a PDB
+
+[source,sql]
+[subs="verbatim"]
+----
+SHOW CON_NAME
+SHOW PARAMETER time_at_dbtimezone
+
+SELECT DBTIMEZONE AS pdb_time_zone,
+       SESSIONTIMEZONE AS session_time_zone,
+       TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS system_date,
+       TO_CHAR(SYSTIMESTAMP, 'YYYY-MM-DD HH24:MI:SS.FF3 TZH:TZM')
+         AS system_timestamp
+FROM dual;
+----
+
+To compare modes, an administrator can save the following static setting from inside a test PDB. Close and reopen that PDB, then reconnect and repeat the query. A PDB with a time zone different from the host makes the change visible.
+
+[source,sql]
+[subs="verbatim"]
+----
+ALTER SYSTEM SET TIME_AT_DBTIMEZONE = DATABASE SCOPE = SPFILE;
+----
+
+== Benefits
+
+Consolidation lets applications share a CDB while keeping their own business-day boundaries. Existing SQL that uses `SYSDATE` for date cutoffs or `SYSTIMESTAMP` for timestamps can keep the expected local behavior when the workload moves to a host in another time zone. Each PDB can adopt the scope its workload needs.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/TIME_AT_DBTIMEZONE.html[TIME_AT_DBTIMEZONE parameter reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/upgrd/oracle-database-changes-deprecations-desupports.html[Oracle AI Database upgrade behavior changes]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

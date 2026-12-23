@@ -1,0 +1,361 @@
+= JSON Type Modifiers
+:database-version: 23.8
+:database-category: json
+
+[[feature_summary]]
+
+JSON type modifiers let a column declaration specify the allowed top-level JSON types, restrict array contents, or cap the size of the stored binary value.
+
+== Available modifiers
+
+[cols="1,2,3",options="header"]
+|===
+|Modifier or option |Example column type |Effect
+
+|`OBJECT` | `JSON(OBJECT)` |Accepts top-level JSON objects.
+|`ARRAY` | `JSON(ARRAY)` |Accepts top-level JSON arrays. Without element options, the arrays can contain mixed JSON types.
+|`SCALAR` | `JSON(SCALAR)` |Accepts a single JSON scalar, such as a string, number, Boolean, or JSON null.
+|Comma-separated alternatives | `JSON(OBJECT, ARRAY)` |Accepts any of the listed top-level types. This example accepts objects and arrays.
+|Scalar subtype | `JSON(SCALAR DATE)` |Accepts only the specified scalar subtype. The complete list is below.
+|Array element type | `JSON(ARRAY(NUMBER))` |Requires array elements of one scalar subtype. The array can use any scalar subtype listed below except `NULL` as its element type.
+|`ALLOW NULL` | `JSON(ARRAY(NUMBER ALLOW NULL))` |Also accepts JSON null as an array element.
+|`DISALLOW NULL` | `JSON(ARRAY(NUMBER DISALLOW NULL))` |Rejects JSON null array elements. This is the default for typed arrays.
+|Maximum element count | `JSON(ARRAY(NUMBER, 3))` |Allows at most three elements per array.
+|`*` | `JSON(ARRAY(NUMBER, *))` |Leaves the element count unrestricted by the modifier.
+|`SORT` | `JSON(ARRAY(NUMBER, *, SORT))` |Stores elements in ascending order, with JSON nulls first if allowed. Provide an element count or `*` when using `SORT`.
+|`LIMIT` | `JSON(OBJECT LIMIT 500)` |Caps each stored JSON value at 500 bytes in Oracle's binary JSON format (OSON).
+|===
+
+== Top-level types and array options
+
+The first insert stores an object, an array with mixed element types, and a scalar. It also shows sorting for both a bounded array that allows JSON null and an unbounded array that rejects it. The second insert shows that the alternatives column also accepts an array. The remaining inserts deliberately violate the modifiers. Run the examples with `SET AUTOCOMMIT OFF` so their final `ROLLBACK` removes the test rows.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE json_modifier_shapes (
+  object_doc    JSON(OBJECT),
+  array_doc     JSON(ARRAY),
+  scalar_doc    JSON(SCALAR),
+  either_doc    JSON(OBJECT, ARRAY),
+  sorted_batch  JSON(ARRAY(NUMBER ALLOW NULL, 3, SORT)),
+  sorted_values JSON(ARRAY(NUMBER DISALLOW NULL, *, SORT))
+);
+
+INSERT INTO json_modifier_shapes VALUES (
+  '{"name":"Notebook"}', '[1,"two"]', 'true', '{"stock":2}',
+  '[3,null,1]', '[4,1,3,2]'
+);
+INSERT INTO json_modifier_shapes (either_doc) VALUES ('[1,2]');
+
+SELECT object_doc, array_doc, scalar_doc, either_doc,
+       sorted_batch, sorted_values
+FROM json_modifier_shapes
+ORDER BY CASE WHEN object_doc IS NULL THEN 2 ELSE 1 END;
+
+INSERT INTO json_modifier_shapes (object_doc) VALUES ('[]');
+INSERT INTO json_modifier_shapes (array_doc) VALUES ('{}');
+INSERT INTO json_modifier_shapes (scalar_doc) VALUES ('[]');
+INSERT INTO json_modifier_shapes (either_doc) VALUES ('42');
+INSERT INTO json_modifier_shapes (sorted_batch) VALUES ('[4,3,2,1]');
+INSERT INTO json_modifier_shapes (sorted_values) VALUES ('[1,"two"]');
+INSERT INTO json_modifier_shapes (sorted_values) VALUES ('[1,null]');
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE json_modifier_shapes (
+  2    object_doc    JSON(OBJECT),
+  3    array_doc     JSON(ARRAY),
+  4    scalar_doc    JSON(SCALAR),
+  5    either_doc    JSON(OBJECT, ARRAY),
+  6    sorted_batch  JSON(ARRAY(NUMBER ALLOW NULL, 3, SORT)),
+  7    sorted_values JSON(ARRAY(NUMBER DISALLOW NULL, *, SORT))
+  8  );
+
+Table JSON_MODIFIER_SHAPES created.
+
+SQL>
+SQL> INSERT INTO json_modifier_shapes VALUES (
+  2    '{"name":"Notebook"}', '[1,"two"]', 'true', '{"stock":2}',
+  3    '[3,null,1]', '[4,1,3,2]'
+  4  );
+
+1 row inserted.
+
+SQL> INSERT INTO json_modifier_shapes (either_doc) VALUES ('[1,2]');
+
+1 row inserted.
+
+SQL>
+-- SORT stores the null first, then the numbers in ascending order.
+SQL> SELECT object_doc, array_doc, scalar_doc, either_doc,
+  2         sorted_batch, sorted_values
+  3  FROM json_modifier_shapes
+  4  ORDER BY CASE WHEN object_doc IS NULL THEN 2 ELSE 1 END;
+
+OBJECT_DOC             ARRAY_DOC      SCALAR_DOC EITHER_DOC     SORTED_BATCH    SORTED_VALUES
+---------------------- -------------- ---------- -------------- --------------- ---------------
+{"name":"Notebook"}    [1,"two"]      true       {"stock":2}    [null,1,3]      [1,2,3,4]
+                                                 [1,2]
+
+2 rows selected.
+
+SQL>
+-- Each following insert violates one of the declared modifiers.
+SQL> INSERT INTO json_modifier_shapes (object_doc) VALUES ('[]');
+
+Error starting at line : 31 in command -
+INSERT INTO json_modifier_shapes (object_doc) VALUES ('[]')
+Error at Command Line : 31 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('ARRAY') instance does not match 'JSON( OBJECT )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_shapes (array_doc) VALUES ('{}');
+
+Error starting at line : 32 in command -
+INSERT INTO json_modifier_shapes (array_doc) VALUES ('{}')
+Error at Command Line : 32 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('OBJECT') instance does not match 'JSON( ARRAY )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_shapes (scalar_doc) VALUES ('[]');
+
+Error starting at line : 33 in command -
+INSERT INTO json_modifier_shapes (scalar_doc) VALUES ('[]')
+Error at Command Line : 33 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('ARRAY') instance does not match 'JSON( SCALAR )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_shapes (either_doc) VALUES ('42');
+
+Error starting at line : 34 in command -
+INSERT INTO json_modifier_shapes (either_doc) VALUES ('42')
+Error at Command Line : 34 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('SCALAR NUMBER') instance does not match 'JSON( OBJECT )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_shapes (sorted_batch) VALUES ('[4,3,2,1]');
+
+Error starting at line : 35 in command -
+INSERT INTO json_modifier_shapes (sorted_batch) VALUES ('[4,3,2,1]')
+Error at Command Line : 35 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('') instance does not match 'JSON( ARRAY (NUMBER ALLOW NULL , 3, SORT ) )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_shapes (sorted_values) VALUES ('[1,"two"]');
+
+Error starting at line : 36 in command -
+INSERT INTO json_modifier_shapes (sorted_values) VALUES ('[1,"two"]')
+Error at Command Line : 36 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('') instance does not match 'JSON( ARRAY (NUMBER, SORT ) )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_shapes (sorted_values) VALUES ('[1,null]');
+
+Error starting at line : 37 in command -
+INSERT INTO json_modifier_shapes (sorted_values) VALUES ('[1,null]')
+Error at Command Line : 37 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('') instance does not match 'JSON( ARRAY (NUMBER, SORT ) )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> ROLLBACK;
+
+Rollback complete.
+----
+
+== Scalar subtypes
+
+The declarations and values below cover every subtype that can follow `SCALAR`. The table pairs each subtype with its corresponding input. `JSON_SCALAR` preserves SQL types such as `DATE` and `BINARY_FLOAT` when constructing the JSON scalar. `JSON('null')` constructs a JSON null value.
+
+[cols="1,2",options="header"]
+|===
+|Subtype |Example value
+
+|`BOOLEAN` | `JSON('true')`
+|`BINARY` | `JSON_SCALAR(HEXTORAW('CAFE'))`
+|`BINARY_DOUBLE` | `JSON_SCALAR(TO_BINARY_DOUBLE(1.25))`
+|`BINARY_FLOAT` | `JSON_SCALAR(TO_BINARY_FLOAT(1.25))`
+|`DATE` | `JSON_SCALAR(DATE '2026-01-15')`
+|`INTERVAL DAY TO SECOND` | `JSON_SCALAR(INTERVAL '2 03:00:00' DAY TO SECOND)`
+|`INTERVAL YEAR TO MONTH` | `JSON_SCALAR(INTERVAL '1-02' YEAR TO MONTH)`
+|`NULL` | `JSON('null')`
+|`NUMBER` | `JSON('42')`
+|`STRING` | `JSON('"Notebook"')`
+|`TIMESTAMP` | `JSON_SCALAR(TIMESTAMP '2026-01-15 09:00:00')`
+|`TIMESTAMP WITH TIME ZONE` | `JSON_SCALAR(TO_TIMESTAMP_TZ(...))`, with the offset and format shown below.
+|===
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE json_modifier_scalars (
+  boolean_value JSON(SCALAR BOOLEAN),
+  binary_value  JSON(SCALAR BINARY),
+  double_value  JSON(SCALAR BINARY_DOUBLE),
+  float_value   JSON(SCALAR BINARY_FLOAT),
+  date_value    JSON(SCALAR DATE),
+  day_value     JSON(SCALAR INTERVAL DAY TO SECOND),
+  year_value    JSON(SCALAR INTERVAL YEAR TO MONTH),
+  null_value    JSON(SCALAR NULL),
+  number_value  JSON(SCALAR NUMBER),
+  string_value  JSON(SCALAR STRING),
+  ts_value      JSON(SCALAR TIMESTAMP),
+  tstz_value    JSON(SCALAR TIMESTAMP WITH TIME ZONE)
+);
+
+INSERT INTO json_modifier_scalars VALUES (
+  JSON('true'),
+  JSON_SCALAR(HEXTORAW('CAFE')),
+  JSON_SCALAR(TO_BINARY_DOUBLE(1.25)),
+  JSON_SCALAR(TO_BINARY_FLOAT(1.25)),
+  JSON_SCALAR(DATE '2026-01-15'),
+  JSON_SCALAR(INTERVAL '2 03:00:00' DAY TO SECOND),
+  JSON_SCALAR(INTERVAL '1-02' YEAR TO MONTH),
+  JSON('null'),
+  JSON('42'),
+  JSON('"Notebook"'),
+  JSON_SCALAR(TIMESTAMP '2026-01-15 09:00:00'),
+  JSON_SCALAR(TO_TIMESTAMP_TZ('2026-01-15 09:00:00 +01:00',
+                              'YYYY-MM-DD HH24:MI:SS TZH:TZM'))
+);
+
+SELECT COUNT(*) AS stored_rows FROM json_modifier_scalars;
+INSERT INTO json_modifier_scalars (date_value) VALUES ('"2026-01-15"');
+INSERT INTO json_modifier_scalars (number_value) VALUES ('"42"');
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE json_modifier_scalars (
+  2    boolean_value JSON(SCALAR BOOLEAN),
+  3    binary_value  JSON(SCALAR BINARY),
+  4    double_value  JSON(SCALAR BINARY_DOUBLE),
+  5    float_value   JSON(SCALAR BINARY_FLOAT),
+  6    date_value    JSON(SCALAR DATE),
+  7    day_value     JSON(SCALAR INTERVAL DAY TO SECOND),
+  8    year_value    JSON(SCALAR INTERVAL YEAR TO MONTH),
+  9    null_value    JSON(SCALAR NULL),
+ 10    number_value  JSON(SCALAR NUMBER),
+ 11    string_value  JSON(SCALAR STRING),
+ 12    ts_value      JSON(SCALAR TIMESTAMP),
+ 13    tstz_value    JSON(SCALAR TIMESTAMP WITH TIME ZONE)
+ 14  );
+
+Table JSON_MODIFIER_SCALARS created.
+
+SQL>
+SQL> INSERT INTO json_modifier_scalars VALUES (
+  2    JSON('true'),
+  3    JSON_SCALAR(HEXTORAW('CAFE')),
+  4    JSON_SCALAR(TO_BINARY_DOUBLE(1.25)),
+  5    JSON_SCALAR(TO_BINARY_FLOAT(1.25)),
+  6    JSON_SCALAR(DATE '2026-01-15'),
+  7    JSON_SCALAR(INTERVAL '2 03:00:00' DAY TO SECOND),
+  8    JSON_SCALAR(INTERVAL '1-02' YEAR TO MONTH),
+  9    JSON('null'),
+ 10    JSON('42'),
+ 11    JSON('"Notebook"'),
+ 12    JSON_SCALAR(TIMESTAMP '2026-01-15 09:00:00'),
+ 13    JSON_SCALAR(TO_TIMESTAMP_TZ('2026-01-15 09:00:00 +01:00',
+ 14                                'YYYY-MM-DD HH24:MI:SS TZH:TZM'))
+ 15  );
+
+1 row inserted.
+
+SQL>
+SQL> SELECT COUNT(*) AS stored_rows FROM json_modifier_scalars;
+
+STORED_ROWS
+-----------
+          1
+
+1 row selected.
+
+-- A JSON string containing a date or a number is still a string.
+SQL> INSERT INTO json_modifier_scalars (date_value) VALUES ('"2026-01-15"');
+
+Error starting at line : 75 in command -
+INSERT INTO json_modifier_scalars (date_value) VALUES ('"2026-01-15"')
+Error at Command Line : 75 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('SCALAR STRING') instance does not match 'JSON( SCALAR DATE )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> INSERT INTO json_modifier_scalars (number_value) VALUES ('"42"');
+
+Error starting at line : 76 in command -
+INSERT INTO json_modifier_scalars (number_value) VALUES ('"42"')
+Error at Command Line : 76 Column : 13
+Error report -
+SQL Error: ORA-42700: jsontype ('SCALAR STRING') instance does not match 'JSON( SCALAR NUMBER )' type modifier
+Help: https://docs.oracle.com/error-help/db/ora-42700/
+SQL> ROLLBACK;
+
+Rollback complete.
+----
+
+== Limit the stored size
+
+This example allows a small JSON object and rejects one whose binary encoding exceeds 500 bytes. The column declaration uses the syntax accepted by the database used for this run, with `LIMIT` inside the parentheses.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE json_modifier_limit (doc JSON(OBJECT LIMIT 500));
+INSERT INTO json_modifier_limit VALUES ('{"small":true}');
+SELECT doc FROM json_modifier_limit;
+INSERT INTO json_modifier_limit
+VALUES (JSON_OBJECT('payload' VALUE RPAD('x', 1200, 'x') RETURNING JSON));
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE json_modifier_limit (doc JSON(OBJECT LIMIT 500));
+
+Table JSON_MODIFIER_LIMIT created.
+
+SQL> INSERT INTO json_modifier_limit VALUES ('{"small":true}');
+
+1 row inserted.
+
+SQL> SELECT doc FROM json_modifier_limit;
+
+DOC
+-------------------------
+{"small":true}
+
+1 row selected.
+
+SQL> INSERT INTO json_modifier_limit
+  2  VALUES (JSON_OBJECT('payload' VALUE RPAD('x', 1200, 'x') RETURNING JSON));
+
+Error starting at line : 7 in command -
+INSERT INTO json_modifier_limit
+VALUES (JSON_OBJECT('payload' VALUE RPAD('x', 1200, 'x') RETURNING JSON))
+Error at Command Line : 7 Column : 13
+Error report -
+SQL Error: ORA-42712: JSON binary encoding exceeds JSON binary size limit 500 specified in
+JSON type modifier.
+Help: https://docs.oracle.com/error-help/db/ora-42712/
+SQL> ROLLBACK;
+
+Rollback complete.
+----
+
+== Benefits
+
+A column declaration can enforce document shape, scalar type, array rules, or size at the point of storage. For rules about particular object properties, their types, and their relationships, use JSON Schema validation.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/tables-json-columns.html[Limiting data in JSON-type columns]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Data-Types.html[SQL data types and JSON modifiers]

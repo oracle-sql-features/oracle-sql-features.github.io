@@ -1,0 +1,78 @@
+= BAR_CHART Function
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+`BAR_CHART` converts a numeric value to a text bar using a chosen range and width. A custom character can make the output portable.
+
+[source,sql]
+[subs="verbatim"]
+----
+-- channel_sales joins the sales, time, and channel tables, then sums
+-- revenue to produce one row per calendar year and channel description.
+WITH channel_sales AS (
+  SELECT t.calendar_year,
+         c.channel_desc,
+         SUM(s.amount_sold) AS revenue
+  FROM   sh.sales s
+         JOIN sh.times t
+           ON t.time_id = s.time_id
+         JOIN sh.channels c
+           ON c.channel_id = s.channel_id
+  GROUP BY t.calendar_year, c.channel_desc
+),
+-- sales_with_share keeps each channel row and adds the total revenue
+-- across all channels in the same year, which is the denominator for its share
+-- and used later to calculate each channel's contribution to the total revenue
+sales_with_share AS (
+  SELECT calendar_year,
+         channel_desc,
+         revenue,
+         SUM(revenue) OVER (PARTITION BY calendar_year) AS year_revenue
+  FROM channel_sales
+)
+SELECT calendar_year,
+       channel_desc,
+       year_revenue,
+       revenue AS channel_revenue,
+       -- Round each share independently. The displayed shares may differ from 100% in total.
+       ROUND(100 * revenue / year_revenue, 2) AS revenue_pct,
+       -- Plot the unrounded share on a 0–100% scale with a 10-character bar.
+       BAR_CHART(
+         100 * revenue / year_revenue,
+         100, 0, 10,
+         '#'
+       ) AS revenue_pct_bar
+FROM   sales_with_share
+ORDER BY calendar_year, channel_desc;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+   CALENDAR_YEAR CHANNEL_DESC       YEAR_REVENUE    CHANNEL_REVENUE    REVENUE_PCT REVENUE_PCT_BAR
+________________ _______________ _______________ __________________ ______________ __________________
+            1998 Direct Sales        24083914.95        15569726.21          64.65 ######
+            1998 Internet            24083914.95         2862770.55          11.89 #
+            1998 Partners            24083914.95         5373991.93          22.31 ##
+            1998 Tele Sales          24083914.95          277426.26           1.15
+            1999 Direct Sales        22219947.66        14659673.18          65.98 #######
+            1999 Internet            22219947.66         2252558.06          10.14 #
+            1999 Partners            22219947.66         5307716.42          23.89 ##
+            2000 Direct Sales        23765506.62        14257425.85          59.99 ######
+            2000 Internet            23765506.62         1881976.76           7.92 #
+            2000 Partners            23765506.62         7626104.01          32.09 ###
+            2001 Direct Sales        28136461.98        13388435.36          47.58 #####
+            2001 Internet            28136461.98         6709496.66          23.85 ##
+            2001 Partners            28136461.98         8038529.96          28.57 ###
+----
+
+== Benefits
+
+Add a quick visual comparison to SQL client output or text reports.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

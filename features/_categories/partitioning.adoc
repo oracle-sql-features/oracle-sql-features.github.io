@@ -1,0 +1,5 @@
+= Partitioning
+
+Partitioning divides a table into parts that can be stored, queried, and maintained separately.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vldbg/partition-concepts.html[Oracle documentation]

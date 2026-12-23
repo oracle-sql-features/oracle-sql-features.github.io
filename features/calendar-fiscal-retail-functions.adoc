@@ -1,0 +1,44 @@
+= Calendar, Fiscal, and Retail Date Functions
+:database-version: 23.26.1
+:database-category: sql
+
+[[feature_summary]]
+
+Calendar functions return date labels, boundaries, and offsets for standard, fiscal, and retail calendars. Fiscal functions can take a custom year start, and retail functions follow the 4-5-4 retail calendar.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT CALENDAR_MONTH(DATE '2025-09-20') AS calendar_label,
+       FISCAL_MONTH(DATE '2025-09-20', DATE '2025-06-15') AS fiscal_label,
+       RETAIL_WEEK(DATE '2025-09-20') AS retail_label,
+       TO_CHAR(FISCAL_YEAR_START_DATE(DATE '2025-09-20', DATE '2025-06-15'),
+               'YYYY-MM-DD') AS fiscal_start;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The same date has separate calendar, fiscal, and retail labels, and its fiscal year 
+-- starts on June 15.
+SQL> SELECT CALENDAR_MONTH(DATE '2025-09-20') AS calendar_label,
+  2         FISCAL_MONTH(DATE '2025-09-20', DATE '2025-06-15') AS fiscal_label,
+  3         RETAIL_WEEK(DATE '2025-09-20') AS retail_label,
+  4         TO_CHAR(FISCAL_YEAR_START_DATE(DATE '2025-09-20', DATE '2025-06-15'),
+  5*                'YYYY-MM-DD') AS fiscal_start;
+
+CALENDAR_LABEL    FISCAL_LABEL    RETAIL_LABEL    FISCAL_START
+_________________ _______________ _______________ _______________
+SEP-2025          OCT-FY2026      W33-RY2025      2025-06-15
+
+1 row selected.
+----
+
+== Benefits
+
+Use a common calendar definition for period labels and reporting boundaries.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_1.html[Oracle New Features Guide]

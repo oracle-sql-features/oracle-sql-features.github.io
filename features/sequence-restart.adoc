@@ -1,0 +1,55 @@
+= Sequence Restart
+:database-version: 18.3
+:database-category: sql
+
+[[feature_summary]]
+
+`ALTER SEQUENCE ... RESTART START WITH` sets the next value returned by an existing sequence.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE SEQUENCE restart_seq START WITH 10;
+SELECT restart_seq.NEXTVAL AS first_value FROM dual;
+ALTER SEQUENCE restart_seq RESTART START WITH 42;
+SELECT restart_seq.NEXTVAL AS restarted_value FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The first query returns 10. The next call after RESTART returns 42.
+SQL> CREATE SEQUENCE restart_seq START WITH 10;
+
+Sequence RESTART_SEQ created.
+
+SQL>     SELECT restart_seq.NEXTVAL AS first_value FROM dual;
+
+FIRST_VALUE
+-----------
+         10
+
+1 row selected.
+
+SQL>     ALTER SEQUENCE restart_seq RESTART START WITH 42;
+
+Sequence RESTART_SEQ altered.
+
+SQL>     SELECT restart_seq.NEXTVAL AS restarted_value FROM dual;
+
+RESTARTED_VALUE
+---------------
+             42
+
+1 row selected.
+----
+
+== Benefits
+
+Reset a sequence in a controlled maintenance or test workflow while keeping its name and grants. Choose a value that does not collide with existing keys.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/ALTER-SEQUENCE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle New Features Guide]

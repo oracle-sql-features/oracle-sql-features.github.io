@@ -1,0 +1,44 @@
+= Nested WITH Clauses
+:database-version: 23.26.2
+:database-category: sql
+
+[[feature_summary]]
+
+A `WITH` clause can appear inside another factored subquery. The inner declarations can be scoped to the query block that uses them.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH outer_data AS (
+  WITH inner_data AS (SELECT 21 AS n FROM dual)
+  SELECT n * 2 AS doubled FROM inner_data
+)
+SELECT doubled FROM outer_data;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The outer query uses the local inner query and returns 42.
+SQL> WITH outer_data AS (
+  2        WITH inner_data AS (SELECT 21 AS n FROM dual)
+  3        SELECT n * 2 AS doubled FROM inner_data
+  4      )
+  5      SELECT doubled FROM outer_data;
+
+   DOUBLED
+----------
+        42
+
+1 row selected.
+----
+
+== Benefits
+
+Keep intermediate data sets close to the query logic that consumes them.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide]

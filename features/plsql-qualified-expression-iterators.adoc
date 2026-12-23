@@ -1,0 +1,66 @@
+= Iterators in PL/SQL Qualified Expressions
+:database-version: 21.3
+:database-category: plsql
+
+[[feature_summary]]
+
+An iterated association in a qualified expression uses a `FOR` iterator to produce collection elements. The expression can calculate each value from the iterator.
+
+The basic form `FOR i IN 1..3 => i * 2` uses the iterand as the collection index. Oracle Database 21.3 rejects that form here with `PLS-00868`. Add `SEQUENCE` before `=>` to append each calculated value in iteration order. The nested table assigns the positions automatically, and the `PAIRS OF` loop prints each position and value.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+DECLARE
+    TYPE arr IS
+        TABLE OF NUMBER;
+    a arr;
+BEGIN
+    -- three item array with values double the index
+    a := arr(FOR i IN 1..3 => i * 2);
+
+    FOR inx, val IN PAIRS OF a LOOP
+        dbms_output.put_line(inx || ' = ' || val);
+    END LOOP;
+
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Populate the nested table at indexes 1 through 3, storing twice each index.
+SQL> SET SERVEROUTPUT ON
+SQL> DECLARE
+  2      TYPE arr IS
+  3          TABLE OF NUMBER;
+  4      a arr;
+  5  BEGIN
+  6      -- three item array with values double the index
+  7      a := arr(FOR i IN 1..3 => i * 2);
+  8
+  9      FOR inx, val IN PAIRS OF a LOOP
+ 10          dbms_output.put_line(inx || ' = ' || val);
+ 11      END LOOP;
+ 12
+ 13  END;
+ 14  /
+1 = 2
+2 = 4
+3 = 6
+
+
+PL/SQL procedure successfully completed.
+----
+
+== Benefits
+
+Build collections directly from a range or another iterator without a separate assignment loop.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/qualified-expression.html[Oracle documentation on qualified expressions]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

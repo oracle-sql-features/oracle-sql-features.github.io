@@ -1,0 +1,51 @@
+= GROUP BY ALL
+:database-version: 23.9
+:database-category: sql
+
+[[feature_summary]]
+
+`GROUP BY ALL` derives grouping expressions from the nonaggregate expressions in the select list.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH shipments(region, quantity) AS (
+  VALUES
+    ('North', 2),
+    ('North', 3),
+    ('South', 4)
+)
+SELECT region, SUM(quantity) AS total_quantity FROM shipments
+GROUP BY ALL 
+ORDER BY region;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The query derives REGION as its grouping column and returns totals of 5 and 4.
+SQL> WITH shipments(region, quantity) AS (
+  2    VALUES
+  3      ('North', 2),
+  4      ('North', 3),
+  5      ('South', 4)
+  6  )
+  7  SELECT region, SUM(quantity) AS total_quantity FROM shipments
+  8  GROUP BY ALL
+  9* ORDER BY region;
+
+REGION       TOTAL_QUANTITY
+_________ _________________
+North                     5
+South                     4
+----
+
+== Benefits
+
+Reduce repeated expressions and keep the grouping aligned with a changing projection.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

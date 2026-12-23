@@ -1,0 +1,75 @@
+= JSON Collection Tables
+:database-version: 23.5
+:database-category: json
+
+[[feature_summary]]
+
+`CREATE JSON COLLECTION TABLE` creates a collection with one `DATA` column. Oracle generates a document `_id` when omitted, and `WITH ETAG` includes version metadata.
+
+== Choose how to store or expose JSON
+
+The right choice depends on what owns the data and how applications read and update it.
+
+[cols="1,2,2",options="header"]
+|===
+|Option |When to use it |Product catalog example
+
+|JSON collection table
+|Use it when the application works primarily with whole documents. Each document is stored in `DATA` with a collection-wide unique `_id`. You can enable ETags for optimistic concurrency and query the contents with SQL/JSON.
+|Store each product as a self-contained document. A notebook can have page count and paper size, while a pen can have ink color and tip width.
+
+|xref:versions:21c/features/native-json-data-type.adoc[JSON column in a relational table]
+|Use it when some fields belong in regular columns for keys, constraints, joins, or reporting, and another part of the row has a flexible shape. The relational table defines the row's identity.
+|Keep product ID, category ID, and price in relational columns. Store category-specific specifications in a JSON column such as `details`.
+
+|xref:versions:23ai/features/json-relational-duality-views.adoc[JSON-relational duality view]
+|Use it when the application needs a document interface over facts stored in related tables. Oracle assembles the JSON from those rows. If the view allows writes, Oracle maps document changes back to the underlying tables.
+|Expose one product document with its category and supplier information. Multiple products can reference the same supplier row, so one supplier rename appears in every relevant product document when it is read again.
+|===
+
+== Example
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE JSON COLLECTION TABLE notebooks WITH ETAG;
+INSERT INTO notebooks VALUES ('{"label":"Notebook"}');
+SELECT JSON_VALUE(data, '$.label') AS label,
+       CASE WHEN JSON_EXISTS(data, '$._id') THEN 'YES' END AS has_id,
+       CASE WHEN JSON_EXISTS(data, '$._metadata.etag') THEN 'YES' END AS has_etag
+FROM notebooks;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The inserted document has both a generated identifier and an entity tag.
+SQL> CREATE JSON COLLECTION TABLE notebooks WITH ETAG;
+
+JSON collection table NOTEBOOKS created.
+
+SQL>     INSERT INTO notebooks VALUES ('{"label":"Notebook"}');
+
+1 row inserted.
+
+SQL>     SELECT JSON_VALUE(data, '$.label') AS label,
+  2             CASE WHEN JSON_EXISTS(data, '$._id') THEN 'YES' END AS has_id,
+  3             CASE WHEN JSON_EXISTS(data, '$._metadata.etag') THEN 'YES' END AS has_etag
+  4      FROM notebooks;
+
+LABEL           HAS HAS
+--------------- --- ---
+Notebook        YES YES
+
+1 row selected.
+----
+
+== Benefits
+
+Store documents with database-managed identifiers and use entity tags for optimistic concurrency.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/json-collections.html[JSON collections in the Oracle JSON Developer's Guide]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

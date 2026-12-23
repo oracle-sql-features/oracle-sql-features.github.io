@@ -1,0 +1,12 @@
+= 18c
+:database-versions: 18.3
+
+Oracle Database 18c added new ways to manage temporary data, define table functions, and initialize PL/SQL values.
+
+== Marquee Features
+
+* Private temporary tables. Create temporary tables whose definitions and rows are visible only to the session that creates them.
+* Polymorphic table functions. Return rows with output columns that depend on the input table and the arguments passed to the function.
+* PL/SQL qualified expressions. Initialize records and associative arrays using their type names.
+
+For details, see the link:https://docs.oracle.com/en/database/oracle/oracle-database/18/newft/new-features.html[Oracle Database 18c New Features Guide].

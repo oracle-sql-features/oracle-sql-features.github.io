@@ -1,0 +1,76 @@
+= Invisible Columns
+:database-version: 12.1.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+An invisible column remains part of its table. Queries can select it by name, while `SELECT *` and an `INSERT` without a target column list omit it.
+Mark a column `VISIBLE` to include it in those operations again.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE orders_demo (order_id NUMBER);
+ALTER TABLE orders_demo ADD (internal_note VARCHAR2(100) INVISIBLE);
+
+INSERT INTO orders_demo VALUES (42);
+UPDATE orders_demo
+  SET internal_note = 'Reviewed'
+  WHERE order_id = 42;
+
+SELECT * FROM orders_demo;
+SELECT order_id, internal_note FROM orders_demo;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE orders_demo (order_id NUMBER);
+
+Table ORDERS_DEMO created.
+
+SQL> ALTER TABLE orders_demo ADD (internal_note VARCHAR2(100) INVISIBLE);
+
+Table ORDERS_DEMO altered.
+
+SQL>
+-- The positional insert supplies only ORDER_ID because INTERNAL_NOTE is invisible.
+SQL> INSERT INTO orders_demo VALUES (42);
+
+1 row inserted.
+
+SQL> UPDATE orders_demo
+  2    SET internal_note = 'Reviewed'
+  3    WHERE order_id = 42;
+
+1 row updated.
+
+SQL>
+-- SELECT * shows only ORDER_ID. Naming INTERNAL_NOTE explicitly returns its stored value.
+SQL> SELECT * FROM orders_demo;
+
+  ORDER_ID
+----------
+        42
+
+1 row selected.
+
+SQL> SELECT order_id, internal_note FROM orders_demo;
+
+  ORDER_ID INTERNAL_NOTE
+---------- ----------------------------------------------------------------------------------------------------
+        42 Reviewed
+
+1 row selected.
+----
+
+== Benefits
+
+Add optional columns without changing the column list seen by existing applications that use wildcard queries or positional inserts.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/database/121/SQLRF/statements_7002.htm[Documentation]
+* link:https://docs.oracle.com/database/121/NEWFT/chapter12101.htm[Oracle Database 12.1.0.1 New Features]

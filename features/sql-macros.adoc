@@ -1,0 +1,96 @@
+= SQL Macros
+:database-version: 21.3
+:database-category: sql plsql
+
+[[feature_summary]]
+
+A SQL macro returns SQL text for expansion at parse time. A scalar macro expands to an expression and a table macro expands to a row source.
+
+== Scalar and table macros
+
+[cols="1,2,3",options="header"]
+|===
+|Type |Where to call it |When to use it
+
+|`SQL_MACRO(SCALAR)`
+|In an expression, such as a `SELECT` list or `WHERE` predicate.
+|To reuse a calculation, a predicate, or another SQL expression that produces one value. In the example, `double_value(row_id)` expands to an expression that doubles each row's ID.
+
+|`SQL_MACRO(TABLE)`
+|In the `FROM` clause, where the expanded query acts as a row source.
+|To reuse a parameterized query, such as a report with optional filters or a query that generates rows. In the example, `numbered_rows(3)` supplies three rows to the outer query.
+|===
+
+== Requirements and restrictions in 21c
+
+* Use `CREATE FUNCTION` with `SQL_MACRO(SCALAR)` or `SQL_MACRO(TABLE)`. If you omit the type, `SQL_MACRO` defaults to `TABLE`. Creating a standalone function in your own schema requires the `CREATE PROCEDURE` system privilege. Grant `EXECUTE` on the function to other accounts that need to call it.
+* Declare `RETURN VARCHAR2`, `RETURN CHAR`, or `RETURN CLOB`. The function body returns valid SQL text for the position where the macro is used. A scalar macro takes scalar arguments. A table macro can also accept a table argument declared as `DBMS_TF.TABLE_T`.
+* Reference input parameters by name in the returned SQL. For example, `n` in `RETURN 'n * 2'` refers to the expression supplied by the caller. Oracle evaluates the expanded expression as part of executing the SQL statement.
+* The macro body uses the definer's privileges to build the SQL text, and the expanded SQL normally uses the invoker's privileges. A macro referenced in a view uses the view owner's privileges. Omit `AUTHID` in the macro declaration. A direct call from PL/SQL returns the SQL text.
+* Oracle disallows `RESULT_CACHE`, `PARALLEL_ENABLE`, `PIPELINED`, and an explicit `DETERMINISTIC` declaration on a SQL macro. Virtual column expressions, function-based indexes, editioning views, and materialized views also exclude SQL macro calls.
+
+== Use both types in one query
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE FUNCTION double_value(n NUMBER) RETURN VARCHAR2 SQL_MACRO(SCALAR) IS
+BEGIN
+  RETURN 'n * 2';
+END;
+/
+CREATE FUNCTION numbered_rows(n NUMBER) RETURN VARCHAR2 SQL_MACRO(TABLE) IS
+BEGIN
+  RETURN 'SELECT LEVEL AS row_id FROM dual CONNECT BY LEVEL <= n';
+END;
+/
+SELECT row_id, double_value(row_id) AS doubled
+FROM numbered_rows(3)
+ORDER BY row_id;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The table macro produces three rows and the scalar macro doubles each value.
+SQL> CREATE FUNCTION double_value(n NUMBER) RETURN VARCHAR2 SQL_MACRO(SCALAR) IS
+  2  BEGIN
+  3    RETURN 'n * 2';
+  4  END;
+  5  /
+
+Function DOUBLE_VALUE compiled
+
+SQL> CREATE FUNCTION numbered_rows(n NUMBER) RETURN VARCHAR2 SQL_MACRO(TABLE) IS
+  2  BEGIN
+  3    RETURN 'SELECT LEVEL AS row_id FROM dual CONNECT BY LEVEL <= n';
+  4  END;
+  5  /
+
+Function NUMBERED_ROWS compiled
+
+SQL> SELECT row_id, double_value(row_id) AS doubled
+  2  FROM numbered_rows(3)
+  3  ORDER BY row_id;
+
+    ROW_ID    DOUBLED
+---------- ----------
+         1          2
+         2          4
+         3          6
+
+3 rows selected.
+----
+
+Oracle documents table SQL macros starting in link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Changes-in-This-Release-for-Oracle-Database-SQL-Language-Reference.html[19c Release Update 19.7]. Oracle Database 21c supports both table and scalar macros.
+
+== Benefits
+
+Reuse parameterized SQL while allowing the optimizer to see the expanded expression or query.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/sql_macro-clause.html[SQL_MACRO clause reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/lnpls/CREATE-FUNCTION-statement.html[CREATE FUNCTION prerequisites]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

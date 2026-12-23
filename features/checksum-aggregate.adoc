@@ -1,0 +1,51 @@
+= CHECKSUM Aggregate
+:database-version: 21.3
+:database-category: sql
+
+[[feature_summary]]
+
+`CHECKSUM` aggregates values into a numeric checksum. Compare results for the same source expression and grouping when checking for changes.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH samples(label, amount) AS (
+  SELECT 'before', 10 FROM dual UNION ALL
+  SELECT 'before', 20 FROM dual UNION ALL
+  SELECT 'after', 10 FROM dual UNION ALL
+  SELECT 'after', 25 FROM dual
+)
+SELECT label, CHECKSUM(amount) AS amount_checksum
+FROM samples GROUP BY label ORDER BY label;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Changing 20 to 25 changes the aggregate checksum for this sample.
+SQL> WITH samples(label, amount) AS (
+  2    SELECT 'before', 10 FROM dual UNION ALL
+  3    SELECT 'before', 20 FROM dual UNION ALL
+  4    SELECT 'after', 10 FROM dual UNION ALL
+  5    SELECT 'after', 25 FROM dual
+  6  )
+  7  SELECT label, CHECKSUM(amount) AS amount_checksum
+  8  FROM samples GROUP BY label ORDER BY label;
+
+LABEL  AMOUNT_CHECKSUM
+------ ---------------
+after           981220
+before           57024
+
+2 rows selected.
+----
+
+== Benefits
+
+Spot groups worth investigating after data changes or transfers.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/checksum.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

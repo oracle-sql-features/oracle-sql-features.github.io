@@ -1,0 +1,5 @@
+= Spatial
+
+Oracle Spatial represents and processes geographic geometries, including data exchanged in GeoJSON format.
+
+link:https://docs.oracle.com/en/database/oracle/oracle-database/18/spatl/SDO_UTIL-reference.html[Oracle documentation]

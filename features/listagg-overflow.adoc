@@ -1,0 +1,61 @@
+= LISTAGG Overflow Handling
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+`LISTAGG ... ON OVERFLOW TRUNCATE` returns a shortened aggregate when the full string would exceed the return size.
+You can supply a truncation indicator and choose whether to include a count of the omitted values.
+The default `ON OVERFLOW ERROR` reports `ORA-01489`.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH sample (position, item) AS (
+  SELECT LEVEL, RPAD('x', 1000, 'x')
+  FROM dual CONNECT BY LEVEL <= 40
+),
+aggregated AS (
+  SELECT LISTAGG(item, ',' ON OVERFLOW TRUNCATE '...' WITH COUNT)
+           WITHIN GROUP (ORDER BY position) AS items
+  FROM sample
+)
+SELECT CASE WHEN INSTR(items, '...') > 0
+            THEN 'YES' ELSE 'NO' END AS truncated
+FROM aggregated;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> WITH sample (position, item) AS (
+  2    SELECT LEVEL, RPAD('x', 1000, 'x')
+  3    FROM dual CONNECT BY LEVEL <= 40
+  4  ),
+  5  aggregated AS (
+  6    SELECT LISTAGG(item, ',' ON OVERFLOW TRUNCATE '...' WITH COUNT)
+  7             WITHIN GROUP (ORDER BY position) AS items
+  8    FROM sample
+  9  )
+ 10  SELECT CASE WHEN INSTR(items, '...') > 0
+ 11              THEN 'YES' ELSE 'NO' END AS truncated
+ 12  FROM aggregated;
+
+-- YES confirms that LISTAGG returned a shortened string containing the truncation marker.
+TRU
+---
+YES
+
+1 row selected.
+----
+
+== Benefits
+
+Keep summaries and reports available for large groups and tell readers when the list is incomplete.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/LISTAGG.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/newft/new-features.html[Oracle Database 12.2 New Features]

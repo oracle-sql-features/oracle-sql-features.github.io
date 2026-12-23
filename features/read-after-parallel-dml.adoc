@@ -1,0 +1,69 @@
+= Read After Parallel DML
+:database-version: 23.4
+:database-category: performance sql
+
+[[feature_summary]]
+
+Oracle can allow a transaction to query a table after modifying it with parallel DML, before the transaction commits. This is different compared with previous releases where the outcome of a load was only visible post commit. Now you can load data into the database, verify the data are correct (computations and transformations worked) before committing, simplifying your data load operations.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE pdml (id NUMBER);
+
+ALTER SESSION ENABLE PARALLEL DML;
+
+INSERT /*+ ENABLE_PARALLEL_DML PARALLEL(2) */ INTO pdml
+SELECT LEVEL FROM dual CONNECT BY LEVEL <= 20;
+
+SELECT COUNT(*) AS visible_rows FROM pdml;
+
+ROLLBACK;
+
+ALTER SESSION DISABLE PARALLEL DML;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The query sees the inserted rows before the rollback. Parallel execution depends on the environment
+-- and optimizer.
+SQL> CREATE TABLE pdml (id NUMBER);
+
+Table PDML created.
+
+SQL>     ALTER SESSION ENABLE PARALLEL DML;
+
+Session altered.
+
+SQL>     INSERT /*+ ENABLE_PARALLEL_DML PARALLEL(2) */ INTO pdml
+  2      SELECT LEVEL FROM dual CONNECT BY LEVEL <= 20;
+
+20 rows inserted.
+
+SQL>     SELECT COUNT(*) AS visible_rows FROM pdml;
+
+VISIBLE_ROWS
+------------
+          20
+
+1 row selected.
+
+SQL>     ROLLBACK;
+
+Rollback complete.
+
+SQL>     ALTER SESSION DISABLE PARALLEL DML;
+
+Session altered.
+----
+
+== Benefits
+
+Validate or consume results of a parallel load from the same transaction.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/vldbg/using-parallel.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

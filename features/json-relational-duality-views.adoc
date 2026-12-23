@@ -1,0 +1,370 @@
+= JSON-Relational Duality Views
+:database-version: 23.4
+:database-category: json
+
+[[feature_summary]]
+
+A JSON-relational duality view exposes data from relational tables as JSON documents. Each row of the view contains a JSON document in its `DATA` column. A document represents one row of the root table and can include related rows as nested objects and arrays. When the view permits writes, Oracle maps changes to the document back to the underlying tables.
+
+== Why use a duality view?
+
+A student portal needs to show one student's schedule. A course administration tool needs to show everyone enrolled in a course. Both screens use the same students, courses, and enrollments, but they group that information differently.
+
+Storing both shapes as separate JSON documents means duplicating shared facts. A course rename would have to update every schedule that contains it, and an enrollment change would have to update both a schedule and a roster. A normalized relational model stores each fact once, but applications that exchange JSON would ordinarily have to assemble the documents from join results and translate writes back into table changes.
+
+With duality views, the shape and the rules for writing through it live in a database view. The two applications can work with different documents over the same rows. The database builds each document from the rows visible to the query, so an enrollment change is visible from either direction under normal transaction visibility rules.
+
+== Defining the document shape and write rules
+
+You can chose to either create the Duality View using SQL functions, or a graphQL-like syntax. Both forms use the SQL statement `CREATE JSON RELATIONAL DUALITY VIEW`.
+
+* The SQL form uses SQL/JSON generation functions such as `JSON_OBJECT` and `JSON_ARRAYAGG`, or their `JSON { ... }` and `JSON [ ... ]` shorthand, to define the document. Table annotations such as `WITH INSERT UPDATE DELETE` enable writes.
+* The GraphQL-like form uses a subset of GraphQL to express the same mapping. A selection set names the columns that become JSON fields, and a nested selection describes the related rows to include. Oracle follows the foreign keys in this example. The SQL examples below use this form to define the views. Applications can query the resulting `DATA` column using SQL.
+
+The GraphQL directives apply to the table occurrence they annotate. The same table can have different write rules in different views.
+
+[cols="1,3",options="header"]
+|===
+|Directive |What it allows through the view
+
+|`@insert`
+|Insert a row in the annotated table. On a child collection, this can happen when an application adds an element to an existing document.
+
+|`@update`
+|Change values belonging to an existing row in the annotated table, such as a student's name.
+
+|`@delete`
+|Delete a row from the annotated table. On a child collection, this can happen when an application removes an element from an existing document.
+|===
+
+Table mappings are read-only by default. Directives control the permitted changes through the view. Database privileges and constraints still apply. The `@unnest` directive controls the document shape by bringing the fields of a related object into its enclosing JSON object.
+
+== Example schema and sample data
+
+A student can take several courses, and a course can have several students. The `enrollments` join table makes that many-to-many relationship explicit. The foreign keys require an existing student and course, and the composite primary key prevents a student from enrolling in the same course twice. The sample leaves Statistics without any enrollments so the roster can show an empty array.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE students (
+  id   NUMBER PRIMARY KEY,
+  name VARCHAR2(100) NOT NULL
+);
+
+CREATE TABLE courses (
+  id   NUMBER PRIMARY KEY,
+  name VARCHAR2(100) NOT NULL
+);
+
+CREATE TABLE enrollments (
+  student_id NUMBER REFERENCES students (id),
+  course_id  NUMBER REFERENCES courses (id),
+  PRIMARY KEY (student_id, course_id)
+);
+
+INSERT INTO students (id, name) VALUES
+  (1, 'Ada'), (2, 'Grace'), (3, 'Katherine');
+
+INSERT INTO courses (id, name) VALUES
+  (101, 'Databases'), (102, 'Algorithms'), (103, 'Statistics');
+
+INSERT INTO enrollments (student_id, course_id) VALUES
+  (1, 101), (1, 102), (2, 101), (3, 102);
+
+COMMIT;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The same four enrollment rows will feed both views.
+SQL> CREATE TABLE students (
+  2    id   NUMBER PRIMARY KEY,
+  3    name VARCHAR2(100) NOT NULL
+  4  );
+
+Table STUDENTS created.
+
+SQL>
+SQL> CREATE TABLE courses (
+  2    id   NUMBER PRIMARY KEY,
+  3    name VARCHAR2(100) NOT NULL
+  4  );
+
+Table COURSES created.
+
+SQL>
+SQL> CREATE TABLE enrollments (
+  2    student_id NUMBER REFERENCES students (id),
+  3    course_id  NUMBER REFERENCES courses (id),
+  4    PRIMARY KEY (student_id, course_id)
+  5  );
+
+Table ENROLLMENTS created.
+
+SQL>
+SQL> INSERT INTO students (id, name) VALUES
+  2    (1, 'Ada'), (2, 'Grace'), (3, 'Katherine');
+
+3 rows inserted.
+
+SQL>
+SQL> INSERT INTO courses (id, name) VALUES
+  2    (101, 'Databases'), (102, 'Algorithms'), (103, 'Statistics');
+
+3 rows inserted.
+
+SQL>
+SQL> INSERT INTO enrollments (student_id, course_id) VALUES
+  2    (1, 101), (1, 102), (2, 101), (3, 102);
+
+4 rows inserted.
+
+SQL>
+SQL> COMMIT;
+
+Commit complete.
+----
+
+== Student schedules
+
+`students` is the root table, so each document represents one student and `_id` comes from `students.id`. The selection `courses: enrollments` names the JSON array `courses` and obtains its elements from that student's enrollment rows. Each enrollment points to one course. `courses @unnest` adds the course ID and name directly to the array element.
+
+`@update` on `students` allows edits to the student's name. `@insert @delete` on `enrollments` allows the schedule to add and remove course memberships. The course catalog fields are read-only through this view. The display query omits Oracle's `_metadata` object to focus on the application fields.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW student_schedules AS
+  students @update {
+    _id: id
+    name
+    courses: enrollments @insert @delete [
+      {
+        courses @unnest {
+          id
+          name
+        }
+      }
+    ]
+  };
+
+SELECT JSON_SERIALIZE(
+         JSON_TRANSFORM(data, REMOVE '$._metadata') RETURNING VARCHAR2(1000)
+       ) AS document
+FROM student_schedules s
+ORDER BY s.data."_id".number();
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Ada's schedule includes two courses. Grace and Katherine each take one.
+SQL> CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW student_schedules AS
+  2    students @update {
+  3      _id: id
+  4      name
+  5      courses: enrollments @insert @delete [
+  6        {
+  7          courses @unnest {
+  8            id
+  9            name
+ 10          }
+ 11        }
+ 12      ]
+ 13    };
+
+View STUDENT_SCHEDULES created.
+
+SQL> SELECT JSON_SERIALIZE(
+  2           JSON_TRANSFORM(data, REMOVE '$._metadata') RETURNING VARCHAR2(1000)
+  3         ) AS document
+  4  FROM student_schedules s
+  5  ORDER BY s.data."_id".number();
+
+DOCUMENT
+----------------------------------------------------------------------------------------------------
+{"_id":1,"name":"Ada","courses":[{"id":101,"name":"Databases"},{"id":102,"name":"Algorithms"}]}
+{"_id":2,"name":"Grace","courses":[{"id":101,"name":"Databases"}]}
+{"_id":3,"name":"Katherine","courses":[{"id":102,"name":"Algorithms"}]}
+
+3 rows selected.
+----
+
+== Course rosters
+
+`courses` is the root table in this view. Each document represents one course. Oracle follows the same enrollment rows in the other direction, building a `students` array with IDs and names. This view has no write directives, so the roster is read-only through the view.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW course_rosters AS
+  courses {
+    _id: id
+    name
+    students: enrollments [
+      {
+        students @unnest {
+          id
+          name
+        }
+      }
+    ]
+  };
+
+SELECT JSON_SERIALIZE(
+         JSON_TRANSFORM(data, REMOVE '$._metadata') RETURNING VARCHAR2(1000)
+       ) AS document
+FROM course_rosters r
+ORDER BY r.data."_id".number();
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Ada appears in both course rosters. Statistics has an empty students array.
+SQL> CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW course_rosters AS
+  2    courses {
+  3      _id: id
+  4      name
+  5      students: enrollments [
+  6        {
+  7          students @unnest {
+  8            id
+  9            name
+ 10          }
+ 11        }
+ 12      ]
+ 13    };
+
+View COURSE_ROSTERS created.
+
+SQL> SELECT JSON_SERIALIZE(
+  2           JSON_TRANSFORM(data, REMOVE '$._metadata') RETURNING VARCHAR2(1000)
+  3         ) AS document
+  4  FROM course_rosters r
+  5  ORDER BY r.data."_id".number();
+
+DOCUMENT
+----------------------------------------------------------------------------------------------------
+{"_id":101,"name":"Databases","students":[{"id":1,"name":"Ada"},{"id":2,"name":"Grace"}]}
+{"_id":102,"name":"Algorithms","students":[{"id":1,"name":"Ada"},{"id":3,"name":"Katherine"}]}
+{"_id":103,"name":"Statistics","students":[]}
+
+3 rows selected.
+----
+
+== Add and remove an enrollment through the schedule
+
+Append Statistics to Grace's `courses` array. The SQL statement updates a JSON document, and the `@insert` directive allows Oracle to insert the corresponding `enrollments` row. The course already exists in the catalog. Querying the roster in the same transaction shows Grace as a student of Statistics. Removing that array element uses `@delete` to remove the enrollment and leaves the Statistics course in place.
+
+[source,sql]
+[subs="verbatim"]
+----
+UPDATE student_schedules s
+SET data = JSON_TRANSFORM(
+  s.data, APPEND '$.courses' = JSON('{"id":103,"name":"Statistics"}')
+)
+WHERE s.data."_id".number() = 2;
+
+SELECT student_id, course_id
+FROM enrollments
+WHERE course_id = 103;
+
+SELECT JSON_QUERY(r.data, '$.students') AS statistics_roster
+FROM course_rosters r
+WHERE r.data."_id".number() = 103;
+
+UPDATE student_schedules s
+SET data = JSON_TRANSFORM(
+  s.data, REMOVE '$.courses[*]?(@.id == 103)'
+)
+WHERE s.data."_id".number() = 2;
+
+SELECT JSON_QUERY(r.data, '$.students') AS statistics_roster
+FROM course_rosters r
+WHERE r.data."_id".number() = 103;
+
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Change Grace's schedule using JSON. The course is already in the catalog.
+SQL> UPDATE student_schedules s
+  2  SET data = JSON_TRANSFORM(
+  3    s.data, APPEND '$.courses' = JSON('{"id":103,"name":"Statistics"}')
+  4  )
+  5  WHERE s.data."_id".number() = 2;
+
+1 row updated.
+
+SQL>
+-- The document update inserted a row in ENROLLMENTS.
+SQL> SELECT student_id, course_id
+  2  FROM enrollments
+  3  WHERE course_id = 103;
+
+STUDENT_ID  COURSE_ID
+---------- ----------
+         2        103
+
+1 row selected.
+
+SQL>
+-- The same enrollment is visible through the read-only roster.
+SQL> SELECT JSON_QUERY(r.data, '$.students') AS statistics_roster
+  2  FROM course_rosters r
+  3  WHERE r.data."_id".number() = 103;
+
+STATISTICS_ROSTER
+---------------------------------------------
+[{"id":2,"name":"Grace"}]
+
+1 row selected.
+
+SQL>
+SQL> UPDATE student_schedules s
+  2  SET data = JSON_TRANSFORM(
+  3    s.data, REMOVE '$.courses[*]?(@.id == 103)'
+  4  )
+  5  WHERE s.data."_id".number() = 2;
+
+1 row updated.
+
+SQL>
+SQL> SELECT JSON_QUERY(r.data, '$.students') AS statistics_roster
+  2  FROM course_rosters r
+  3  WHERE r.data."_id".number() = 103;
+
+STATISTICS_ROSTER
+---------------------------------------------
+[]
+
+1 row selected.
+
+SQL>
+-- End the demo transaction. The original seed data was committed earlier.
+SQL> ROLLBACK;
+
+Rollback complete.
+----
+
+== Benefits
+
+* *Keep one source for shared facts.* A course name lives in one row even if it appears in hundreds of student schedules. A catalog rename made in the base table is visible when those documents are read again, with no schedule copies to update.
+* *Shape documents for different application tasks.* The student portal can retrieve a schedule as one JSON document, and a course administration tool can retrieve a roster. Reporting can continue to join and aggregate the base tables in SQL.
+* *Give each document interface its own write rules.* The schedule can change enrollments while the roster serves as a read-only projection of the same rows. A write through an updatable duality view participates in a database transaction and still has to satisfy keys and other relational constraints.
+* *Detect stale document writes.* Oracle includes a content-based ETag in `_metadata.etag`. A client can use the ETag it read as a precondition for a later write. An intervening change to data that contributes to that ETag can be detected even if it came through a different view or directly through a base table.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-json-relational-duality-view.html[CREATE JSON RELATIONAL DUALITY VIEW in the SQL Language Reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/jsnvu/creating-car-racing-duality-views-using-graphql.html[Defining duality views using GraphQL]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/jsnvu/annotations-no-update-no-insert-no-delete-allow-disallow-updating-operations.html[Controlling writes through duality views]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/jsnvu/using-optimistic-concurrency-control-duality-views.html[Optimistic concurrency control with duality views]

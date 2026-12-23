@@ -1,0 +1,80 @@
+= JSON Data Guide Support for GeoJSON
+:database-version: 19.3
+:database-category: json spatial
+
+[[feature_summary]]
+
+`JSON_DATAGUIDE` summarizes the paths and types found in a set of JSON documents. With the `DBMS_JSON.GEOJSON` flag, the Oracle Database 19c data guide can identify GeoJSON geometry at a path. The example builds a flat guide from a document with a GeoJSON point at `$.location` and prints the guide as readable JSON.
+
+A hierarchical guide with GeoJSON detection can be used to create a view whose geometry column is typed as `SDO_GEOMETRY`. Applications can then use Oracle Spatial functions on that column.
+
+[source,sql]
+[subs="verbatim"]
+----
+SET SERVEROUTPUT ON
+DECLARE
+  guide CLOB;
+BEGIN
+  SELECT JSON_DATAGUIDE(payload, DBMS_JSON.FORMAT_FLAT,
+                        DBMS_JSON.GEOJSON + DBMS_JSON.PRETTY)
+  INTO guide
+  FROM (
+    SELECT '{"name":"Paris","location":{"type":"Point","coordinates":[2.35,48.86]}}' AS payload
+    FROM dual
+  );
+  DBMS_OUTPUT.PUT_LINE(DBMS_LOB.SUBSTR(guide, 4000));
+END;
+/
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The guide recognizes $.location as GeoJSON and $.name as a regular string.
+SQL> SET SERVEROUTPUT ON
+SQL> DECLARE
+  2    guide CLOB;
+  3  BEGIN
+  4    SELECT JSON_DATAGUIDE(payload, DBMS_JSON.FORMAT_FLAT,
+  5                          DBMS_JSON.GEOJSON + DBMS_JSON.PRETTY)
+  6    INTO guide
+  7    FROM (
+  8      SELECT '{"name":"Paris","location":{"type":"Point","coordinates":[2.35,48.86]}}' AS payload
+  9      FROM dual
+ 10    );
+ 11    DBMS_OUTPUT.PUT_LINE(DBMS_LOB.SUBSTR(guide, 4000));
+ 12  END;
+ 13  /
+[
+  {
+    "o:path" : "$",
+    "type" : "object",
+    "o:length" : 128
+  },
+  {
+    "o:path" : "$.name",
+    "type" : "string",
+    "o:length" : 8
+  },
+  {
+    "o:path" : "$.location",
+    "type" : "GeoJSON",
+    "o:length" : 128
+  }
+]
+
+
+PL/SQL procedure successfully completed.
+
+----
+
+== Benefits
+
+Find geometry fields in a collection of JSON documents and expose them to spatial queries without manually mapping each coordinate field.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/JSON_DATAGUIDE.html[JSON_DATAGUIDE reference]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/using-GeoJSON-geographic-data.html[Working with GeoJSON in Oracle Database]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/application-development.html[Oracle New Features Guide]

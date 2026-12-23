@@ -1,0 +1,72 @@
+= JSON and XML Search Index Enhancements
+:database-version: 23.4
+:database-category: json sql
+
+[[feature_summary]]
+
+The database supports `CREATE SEARCH INDEX` for both JSON and XML columns. Transportable binary XML storage is also available for `XMLType`.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE documents (xdata XMLTYPE, jdata JSON)
+  XMLTYPE xdata STORE AS TRANSPORTABLE BINARY XML;
+
+CREATE SEARCH INDEX xml_search ON documents(xdata);
+
+CREATE SEARCH INDEX json_search ON documents(jdata);
+
+SELECT index_name, index_type FROM user_indexes
+WHERE index_name IN ('XML_SEARCH', 'JSON_SEARCH')
+ORDER BY index_name;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- STORE AS TRANSPORTABLE BINARY XML tells Oracle how to store the xdata column.
+-- The column is still XMLTYPE, so you can query it with XMLTABLE, XMLQUERY, and
+-- XMLEXISTS. The clause applies only to xdata
+-- Transportable means the binary representation carries the token information needed
+-- to decode it. For example, Oracle can encode an XML element name as a token. Older
+-- Binary XML storage looks up that token in a central table in the source database.
+-- Transportable Binary XML (TBX) stores the mapping alongside the encoded XML, so
+-- a destination Oracle database can decode the value using the information that travels
+-- with it.
+-- The dictionary shows the indexes created on the two document types.
+SQL> CREATE TABLE documents (xdata XMLTYPE, jdata JSON)
+  2        XMLTYPE xdata STORE AS TRANSPORTABLE BINARY XML;
+
+Table DOCUMENTS created.
+
+SQL>     CREATE SEARCH INDEX xml_search ON documents(xdata);
+
+INDEX XML_SEARCH created.
+
+SQL>     CREATE SEARCH INDEX json_search ON documents(jdata);
+
+INDEX JSON_SEARCH created.
+
+SQL>     SELECT index_name, index_type FROM user_indexes
+  2      WHERE index_name IN ('XML_SEARCH', 'JSON_SEARCH')
+  3      ORDER BY index_name;
+
+INDEX_NAME           INDEX_TYPE
+-------------------- --------------------
+JSON_SEARCH          DOMAIN
+XML_SEARCH           FUNCTION-BASED DOMAI
+                     N
+
+
+2 rows selected.
+----
+
+== Benefits
+
+Use a consistent index declaration for document searches and retain native storage for each document format.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/ccref/create-search-index.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

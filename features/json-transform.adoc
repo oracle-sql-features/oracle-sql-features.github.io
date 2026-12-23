@@ -1,0 +1,46 @@
+= JSON_TRANSFORM
+:database-version: 21.3
+:database-category: json
+
+[[feature_summary]]
+
+`JSON_TRANSFORM` applies an ordered list of changes to a JSON value, including replacing fields and appending array elements.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT JSON_SERIALIZE(
+         JSON_TRANSFORM(JSON('{"state":"new","tags":["sql"]}'),
+           SET '$.state' = 'ready',
+           APPEND '$.tags' = 'json')
+         RETURNING VARCHAR2(100)) AS updated
+FROM dual;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The resulting document changes state to ready and appends json after the existing sql tag.
+SQL> SELECT JSON_SERIALIZE(
+  2           JSON_TRANSFORM(JSON('{"state":"new","tags":["sql"]}'),
+  3             SET '$.state' = 'ready',
+  4             APPEND '$.tags' = 'json')
+  5           RETURNING VARCHAR2(100)) AS updated
+  6  FROM dual;
+
+UPDATED
+----------------------------------------------------------
+{"state":"ready","tags":["sql","json"]}
+
+1 row selected.
+----
+
+== Benefits
+
+Express several document updates in one SQL expression and write back the result in a single update statement.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/adjsn/oracle-sql-function-json_transform.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html[Oracle New Features Guide]

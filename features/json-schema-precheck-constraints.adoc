@@ -1,0 +1,265 @@
+= PRECHECK Constraints in Generated JSON Schemas
+:database-version: 23.4
+:database-category: json
+
+[[feature_summary]]
+
+A `PRECHECK` constraint is a SQL `CHECK` constraint that Oracle can express as a JSON Schema rule. An application can use the generated rule to validate input before sending it to the database. Oracle still applies the SQL check on writes when the constraint is enabled.
+
+== Database enforcement and prechecking
+
+Suppose an order form accepts a quantity and the table requires it to be greater than zero. An enabled `CHECK (quantity > 0)` already protects the table. If a browser, a batch job, or a SQL session tries to store zero, Oracle rejects the write. A form that waits for the database error can only give the user feedback after submission. If every client implements the same rule by hand, a later change to the minimum quantity can leave some clients using an outdated rule.
+
+The check expression defines the rule. The constraint's enforcement state and precheck state answer separate questions.
+
+[cols="1,3",options="header"]
+|===
+|State |Effect
+
+|`ENABLE PRECHECK`
+|Oracle enforces the check on writes and includes an equivalent validation rule in the generated JSON Schema.
+
+|`ENABLE NOPRECHECK`
+|Oracle enforces the check on writes. The generated schema records the check under `dbNoPrecheck` as metadata, so a schema validator leaves that SQL expression to the database.
+
+|`DISABLE PRECHECK`
+|Oracle can still publish the rule in the generated schema. The application is responsible for validation because the database check is disabled.
+|===
+
+An explicit `PRECHECK` also asks Oracle to verify that it can translate the SQL condition. Oracle rejects the DDL if it cannot produce an equivalent rule. When neither modifier is specified on a new check, Oracle can determine precheckability automatically. An older constraint can have a null `PRECHECK` value in `USER_CONSTRAINTS` until Oracle determines its precheckability or you set it explicitly.
+
+== Why generate a JSON Schema?
+
+JSON Schema is a vocabulary that validators understand. It describes the expected shape of input and rules for its values. A client can enforce `exclusiveMinimum: 0` for a JSON number using a JSON Schema validator without needing to interpret Oracle SQL.
+
+`DBMS_JSON_SCHEMA.DESCRIBE` derives a schema from the database definition. For a table, the generated schema describes a JSON object representing a row. It includes property names, data types, required properties where applicable, and validation rules for translatable checks. The table can use ordinary relational columns throughout. An order form or API can translate its input into the generated schema's shape, validate it, and display a field-specific message such as _Enter a quantity greater than zero_. If the schema is distributed with the application, regenerate it when the table's rules change.
+
+Passing prevalidation means the payload passed the rules expressed in that schema. Rules that depend on the database's current state, such as whether a unique key is already in use or a foreign key references an existing row, still need the database.
+
+== Generate the schema for two enabled checks
+
+Both columns must contain a positive number. The application can precheck `quantity`. The positivity check for `internal_code` is explicitly marked `NOPRECHECK` to show how a project can keep a check enforced in the database while omitting its equivalent client validation rule. In SQLcl, use `SET LONG 5000` to display the full schema returned as a CLOB.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE order_quantities (
+  quantity NUMBER NOT NULL
+    CONSTRAINT positive_order_quantity CHECK (quantity > 0) ENABLE PRECHECK,
+  internal_code NUMBER NOT NULL
+    CONSTRAINT positive_internal_code CHECK (internal_code > 0) ENABLE NOPRECHECK
+);
+
+SELECT constraint_name, status, precheck
+FROM user_constraints
+WHERE table_name = 'ORDER_QUANTITIES'
+  AND constraint_name IN ('POSITIVE_ORDER_QUANTITY', 'POSITIVE_INTERNAL_CODE')
+ORDER BY constraint_name;
+
+SELECT JSON_SERIALIZE(DBMS_JSON_SCHEMA.DESCRIBE('ORDER_QUANTITIES')
+                      RETURNING CLOB PRETTY) AS generated_schema;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE order_quantities (
+  2    quantity NUMBER NOT NULL
+  3      CONSTRAINT positive_order_quantity CHECK (quantity > 0) ENABLE PRECHECK,
+  4    internal_code NUMBER NOT NULL
+  5      CONSTRAINT positive_internal_code CHECK (internal_code > 0) ENABLE NOPRECHECK
+  6  );
+
+Table ORDER_QUANTITIES created.
+
+SQL>
+-- Both CHECK constraints are enabled. Their PRECHECK states differ.
+SQL> SELECT constraint_name, status, precheck
+  2  FROM user_constraints
+  3  WHERE table_name = 'ORDER_QUANTITIES'
+  4    AND constraint_name IN ('POSITIVE_ORDER_QUANTITY', 'POSITIVE_INTERNAL_CODE')
+  5  ORDER BY constraint_name;
+
+CONSTRAINT_NAME          STATUS   PRECHECK
+------------------------ -------- ----------
+POSITIVE_INTERNAL_CODE   ENABLED  NOPRECHECK
+POSITIVE_ORDER_QUANTITY  ENABLED  PRECHECK
+
+2 rows selected.
+
+SQL>
+-- QUANTITY gets a numeric bound. The internal rule is listed as metadata.
+SQL> SELECT JSON_SERIALIZE(DBMS_JSON_SCHEMA.DESCRIBE('ORDER_QUANTITIES')
+  2                        RETURNING CLOB PRETTY) AS generated_schema;
+
+GENERATED_SCHEMA
+--------------------------------------------------------------------------------------------------------------
+{
+  "title" : "ORDER_QUANTITIES",
+  "dbObject" : "DEMOUSER.ORDER_QUANTITIES",
+  "type" : "object",
+  "dbObjectType" : "table",
+  "properties" :
+  {
+    "QUANTITY" :
+    {
+      "type" : "number",
+      "extendedType" : "number",
+      "allOf" :
+      [
+        {
+          "exclusiveMinimum" : 0
+        }
+      ]
+    },
+    "INTERNAL_CODE" :
+    {
+      "type" : "number",
+      "extendedType" : "number"
+    }
+  },
+  "required" :
+  [
+    "QUANTITY",
+    "INTERNAL_CODE"
+  ],
+  "dbNoPrecheck" :
+  [
+    {
+      "dbConstraintName" : "POSITIVE_INTERNAL_CODE",
+      "dbConstraintExpression" : "internal_code > 0"
+    }
+  ]
+}
+
+1 row selected.
+----
+
+The schema requires both fields and gives both a numeric type. The `NOT NULL` definitions account for their presence in `required`. Only `QUANTITY` gets `exclusiveMinimum: 0`. Oracle lists the internal check's name and SQL expression in `dbNoPrecheck`. A JSON Schema validator can check that `INTERNAL_CODE` is a number, while the database enforces that it is positive.
+
+== Compare schema validation with a direct insert
+
+The query uses `DBMS_JSON_SCHEMA.IS_VALID` to exercise the generated schema with three JSON payloads. It returns 1 for a match and 0 for a validation failure. The following inserts send the same values directly to the table to show what happens when an application skips prevalidation. Run them with `SET AUTOCOMMIT OFF` so the final rollback removes the successful insert.
+
+[source,sql]
+[subs="verbatim"]
+----
+WITH generated AS (
+  SELECT DBMS_JSON_SCHEMA.DESCRIBE('ORDER_QUANTITIES') AS schema_doc
+), payloads (test_id, label, quantity, internal_code) AS (
+  VALUES 
+    (1, 'Valid values', 5, 10),
+    (2, 'Invalid quantity', 0, 10),
+    (3, 'Invalid internal code', 5, 0)
+)
+SELECT label,
+       DBMS_JSON_SCHEMA.IS_VALID(
+         JSON_OBJECT('QUANTITY' VALUE quantity,
+                     'INTERNAL_CODE' VALUE internal_code RETURNING JSON),
+         schema_doc
+       ) AS schema_valid
+FROM payloads CROSS JOIN generated
+ORDER BY test_id;
+
+INSERT INTO order_quantities (quantity, internal_code) VALUES (5, 10);
+INSERT INTO order_quantities (quantity, internal_code) VALUES (0, 10);
+INSERT INTO order_quantities (quantity, internal_code) VALUES (5, 0);
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Zero quantity fails schema validation. Zero internal code passes it.
+SQL> WITH generated AS (
+  2    SELECT DBMS_JSON_SCHEMA.DESCRIBE('ORDER_QUANTITIES') AS schema_doc
+  3  ), payloads (test_id, label, quantity, internal_code) AS (
+  4    VALUES
+  5      (1, 'Valid values', 5, 10),
+  6      (2, 'Invalid quantity', 0, 10),
+  7      (3, 'Invalid internal code', 5, 0)
+  8  )
+  9  SELECT label,
+ 10         DBMS_JSON_SCHEMA.IS_VALID(
+ 11           JSON_OBJECT('QUANTITY' VALUE quantity,
+ 12                       'INTERNAL_CODE' VALUE internal_code RETURNING JSON),
+ 13           schema_doc
+ 14         ) AS schema_valid
+ 15  FROM payloads CROSS JOIN generated
+ 16* ORDER BY test_id;
+
+LABEL                   SCHEMA_VALID
+----------------------- ------------
+Valid values                       1
+Invalid quantity                   0
+Invalid internal code              1
+
+3 rows selected.
+
+SQL>
+SQL> INSERT INTO order_quantities (quantity, internal_code) VALUES (5, 10);
+
+1 row inserted.
+
+-- Direct inserts with either invalid value fail the enabled SQL check.
+SQL> INSERT INTO order_quantities (quantity, internal_code) VALUES (0, 10);
+
+Error starting at line : 23 in command -
+INSERT INTO order_quantities (quantity, internal_code) VALUES (0, 10)
+Error report -
+ORA-02290: check constraint (DEMOUSER.POSITIVE_ORDER_QUANTITY) violated
+Help: https://docs.oracle.com/error-help/db/ora-02290/
+SQL> INSERT INTO order_quantities (quantity, internal_code) VALUES (5, 0);
+
+Error starting at line : 24 in command -
+INSERT INTO order_quantities (quantity, internal_code) VALUES (5, 0)
+Error report -
+ORA-02290: check constraint (DEMOUSER.POSITIVE_INTERNAL_CODE) violated
+Help: https://docs.oracle.com/error-help/db/ora-02290/
+SQL> ROLLBACK;
+
+Rollback complete.
+
+----
+
+== What happens when a check cannot be translated?
+
+Oracle can translate conditions such as a numeric range or a list of allowed values, but some SQL expressions have no equivalent in the generated schema. This check compares a product calculated from two columns. Explicitly requesting `PRECHECK` makes Oracle reject the DDL with `ORA-40544`. The expression can still be defined as a regular table-level `CHECK` and enforced by the database.
+
+[source,sql]
+[subs="verbatim"]
+----
+ALTER TABLE order_quantities
+  ADD CONSTRAINT order_quantity_product
+  CHECK (quantity * internal_code <= 1000) PRECHECK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- Oracle cannot generate an equivalent schema rule for this condition.
+SQL> ALTER TABLE order_quantities
+  2    ADD CONSTRAINT order_quantity_product
+  3    CHECK (quantity * internal_code <= 1000) PRECHECK;
+
+Error starting at line : 27 in command -
+ALTER TABLE order_quantities
+  ADD CONSTRAINT order_quantity_product
+  CHECK (quantity * internal_code <= 1000) PRECHECK
+Error report -
+ORA-40544: CHECK expression of 'ORDER_QUANTITY_PRODUCT' constraint not possible to use as PRECHECK condition
+Help: https://docs.oracle.com/error-help/db/ora-40544/
+----
+
+== Benefits
+
+A generated schema gives forms and APIs a way to catch invalid input early without reimplementing each supported SQL check. Multiple applications can use the same rules, and the database continues to enforce enabled constraints for SQL sessions, batch imports, and clients that skip prevalidation. Explicit `PRECHECK` also catches a schema change that introduces a condition an application would no longer be able to prevalidate.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/data-integrity.html[Database Development Guide on using PRECHECK]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/json-schema.html[JSON Developer's Guide on generated JSON schemas]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_JSON_SCHEMA.html[DBMS_JSON_SCHEMA package reference]

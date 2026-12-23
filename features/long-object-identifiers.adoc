@@ -1,0 +1,54 @@
+= 128-byte Object Identifiers
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+When `COMPATIBLE` is at least 12.2, most schema object identifiers can be up to 128 bytes long. Many were previously limited to 30 bytes.
+Some names, including database names, have separate limits. The limits are measured in bytes, so multibyte characters can reduce the maximum character count.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE regional_monthly_customer_order_totals (
+  total_number_of_customer_orders NUMBER
+);
+
+INSERT INTO regional_monthly_customer_order_totals VALUES (17);
+
+SELECT total_number_of_customer_orders AS order_count
+FROM regional_monthly_customer_order_totals;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+SQL> CREATE TABLE regional_monthly_customer_order_totals (
+  2    total_number_of_customer_orders NUMBER
+  3* );
+
+Table REGIONAL_MONTHLY_CUSTOMER_ORDER_TOTALS created.
+
+SQL> INSERT INTO regional_monthly_customer_order_totals VALUES (17);
+
+1 row inserted.
+
+-- Oracle resolves both identifiers longer than 30 bytes and returns the inserted value, 17.
+SQL> SELECT total_number_of_customer_orders AS order_count
+  2* FROM regional_monthly_customer_order_totals;
+
+   ORDER_COUNT
+______________
+            17
+----
+
+== Benefits
+
+Use descriptive object and column names and map more identifiers from other systems without shortening them.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/Database-Object-Names-and-Qualifiers.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/newft/new-features.html[Oracle Database 12.2 New Features]

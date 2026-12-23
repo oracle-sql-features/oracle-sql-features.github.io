@@ -1,0 +1,88 @@
+= SQL/PGQ Property Graph Traversal
+:database-version: 23.4
+:database-category: graph sql
+
+[[feature_summary]]
+
+A SQL property graph describes vertex and edge tables. `GRAPH_TABLE` matches a graph pattern and projects the matches as SQL rows.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE people (id NUMBER PRIMARY KEY, name VARCHAR2(20));
+
+CREATE TABLE friends (
+  id NUMBER PRIMARY KEY, source_id NUMBER REFERENCES people(id),
+  target_id NUMBER REFERENCES people(id)
+);
+
+INSERT INTO people VALUES (1, 'Mary'), (2, 'Alice');
+
+INSERT INTO friends VALUES (1, 1, 2);
+
+CREATE PROPERTY GRAPH social
+  VERTEX TABLES (people KEY(id) LABEL person PROPERTIES(name))
+  EDGE TABLES (friends KEY(id)
+    SOURCE KEY(source_id) REFERENCES people(id)
+    DESTINATION KEY(target_id) REFERENCES people(id)
+    LABEL friend NO PROPERTIES);
+
+SELECT friend FROM GRAPH_TABLE(social
+  MATCH (p IS person)-[e IS friend]->(q IS person)
+  WHERE p.name = 'Mary'
+  COLUMNS (q.name AS friend));
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The directed edge from Mary resolves to Alice.
+SQL> CREATE TABLE people (id NUMBER PRIMARY KEY, name VARCHAR2(20));
+
+Table PEOPLE created.
+
+SQL>     CREATE TABLE friends (
+  2        id NUMBER PRIMARY KEY, source_id NUMBER REFERENCES people(id),
+  3        target_id NUMBER REFERENCES people(id)
+  4      );
+
+Table FRIENDS created.
+
+SQL>     INSERT INTO people VALUES (1, 'Mary'), (2, 'Alice');
+
+2 rows inserted.
+
+SQL>     INSERT INTO friends VALUES (1, 1, 2);
+
+1 row inserted.
+
+SQL>     CREATE PROPERTY GRAPH social
+  2        VERTEX TABLES (people KEY(id) LABEL person PROPERTIES(name))
+  3        EDGE TABLES (friends KEY(id)
+  4          SOURCE KEY(source_id) REFERENCES people(id)
+  5          DESTINATION KEY(target_id) REFERENCES people(id)
+  6          LABEL friend NO PROPERTIES);
+
+Property GRAPH created.
+
+SQL>     SELECT friend FROM GRAPH_TABLE(social
+  2        MATCH (p IS person)-[e IS friend]->(q IS person)
+  3        WHERE p.name = 'Mary'
+  4        COLUMNS (q.name AS friend));
+
+FRIEND
+--------------------
+Alice
+
+1 row selected.
+----
+
+== Benefits
+
+Query relationships using a reusable graph definition over existing relational tables.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/create-property-graph.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

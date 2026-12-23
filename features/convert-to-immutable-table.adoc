@@ -1,0 +1,62 @@
+= Convert a Table to Immutable
+:database-version: 23.26.2
+:database-category: security sql
+
+[[feature_summary]]
+
+`ALTER TABLE ... BECOME IMMUTABLE` changes an eligible existing table to use immutable-table retention rules.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE become_immutable (id NUMBER);
+INSERT INTO become_immutable VALUES (1);
+COMMIT;
+ALTER TABLE become_immutable BECOME IMMUTABLE
+  NO DROP UNTIL 0 DAYS IDLE NO DELETE UNTIL 16 DAYS AFTER INSERT
+  USE (SYSTIMESTAMP) FOR ROW CREATION TIME VERSION v2;
+UPDATE become_immutable SET id = 2;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The original row is present when the table becomes immutable, and the subsequent update is rejected.
+SQL> CREATE TABLE become_immutable (id NUMBER);
+
+Table BECOME_IMMUTABLE created.
+
+SQL>     INSERT INTO become_immutable VALUES (1);
+
+1 row inserted.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     ALTER TABLE become_immutable BECOME IMMUTABLE
+  2        NO DROP UNTIL 0 DAYS IDLE NO DELETE UNTIL 16 DAYS AFTER INSERT
+  3        USE (SYSTIMESTAMP) FOR ROW CREATION TIME VERSION v2;
+
+Table BECOME_IMMUTABLE altered.
+
+SQL>     UPDATE become_immutable SET id = 2;
+
+Error starting at line : 14
+In command -
+    UPDATE become_immutable SET id = 2
+Error at Command Line : 14 Column : 12
+Error report -
+SQL Error: ORA-05715: operation not allowed on the blockchain or immutable table
+Help: https://docs.oracle.com/error-help/db/ora-05715/
+----
+
+== Benefits
+
+Apply append-only protection to existing data in place.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/ALTER-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_2.html[Oracle New Features Guide]

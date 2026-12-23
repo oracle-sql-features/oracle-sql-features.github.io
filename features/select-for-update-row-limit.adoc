@@ -1,0 +1,60 @@
+= SELECT FOR UPDATE with a Row Limit
+:database-version: 23.26.4
+:database-category: sql
+
+[[feature_summary]]
+
+A query can combine `FETCH FIRST` with `FOR UPDATE` and `SKIP LOCKED` to limit the number of rows it locks.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE work_queue (id NUMBER PRIMARY KEY, state VARCHAR2(12));
+INSERT INTO work_queue VALUES (1, 'ready'), (2, 'ready'), (3, 'ready');
+COMMIT;
+SELECT id FROM work_queue WHERE state = 'ready'
+ORDER BY id FETCH FIRST 2 ROWS ONLY FOR UPDATE SKIP LOCKED;
+ROLLBACK;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The query claims the first two available rows. A second session holding a lock is needed to
+-- demonstrate skipping a locked row.
+SQL> CREATE TABLE work_queue (id NUMBER PRIMARY KEY, state VARCHAR2(12));
+
+Table WORK_QUEUE created.
+
+SQL>     INSERT INTO work_queue VALUES (1, 'ready'), (2, 'ready'), (3, 'ready');
+
+3 rows inserted.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     SELECT id FROM work_queue WHERE state = 'ready'
+  2      ORDER BY id FETCH FIRST 2 ROWS ONLY FOR UPDATE SKIP LOCKED;
+
+        ID
+----------
+         1
+         2
+
+2 rows selected.
+
+SQL>     ROLLBACK;
+
+Rollback complete.
+----
+
+== Benefits
+
+Let workers claim bounded batches of available rows in a shared queue.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/SELECT.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html[Oracle New Features Guide]

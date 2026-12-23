@@ -1,0 +1,44 @@
+= EXTERNAL MODIFY for External Table Queries
+:database-version: 12.2.0.1
+:database-category: sql
+
+[[feature_summary]]
+
+A `SELECT` can override an existing external table's location, default directory, access parameters, or reject limit for that statement.
+In this example, `feed_rows` is an existing `ORACLE_LOADER` external table with one character column named `value_text`. Its directory contains `daily.csv` with the one-line value `daily` and `replay.csv` with `replay`. The Oracle server must be able to read both files.
+
+[source,sql]
+[subs="verbatim"]
+----
+SELECT value_text
+FROM feed_rows
+EXTERNAL MODIFY (LOCATION ('replay.csv'));
+
+SELECT value_text
+FROM feed_rows;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+VALUE_TEXT
+----------
+replay
+
+VALUE_TEXT
+----------
+daily
+----
+
+NOTE: This example requires an external table as described above
+
+== Benefits
+
+Reuse one external table definition for different files or ingestion settings without altering the object for other sessions.
+
+== Further information
+
+* Availability: All Offerings
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/admin/managing-tables.html[Documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/SELECT.html[SELECT syntax]

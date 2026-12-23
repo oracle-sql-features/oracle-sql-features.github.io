@@ -32,6 +32,10 @@ You can find an AsciiDoc template [feature.adoctemplate](features/feature.adocte
 
 For more information about the AsciiDoc syntax, see the [AsciiDoc Syntax Quick Reference](https://docs.asciidoctor.org/asciidoc/latest/syntax-quick-reference/).
 
+Set `:database-version:` to the exact version that introduced the feature. Use the
+`:database-versions:` attribute in the [release overviews](features/_versions) to list which
+versions the site should group under each release name.
+
 #### Make changes in the UI
 
 Click **Make a contribution** at the bottom of any page to make small changes such as a typo, sentence fix, or a broken link.

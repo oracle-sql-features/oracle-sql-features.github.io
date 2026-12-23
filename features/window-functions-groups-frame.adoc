@@ -46,15 +46,16 @@ SQL> select hire_date
   7    , count(*) over ( order by hire_date groups 3 preceding ) prev3_values
   8  from   hr.employees
   9  where  hire_date >= date'2015-03-03'
- 10  fetch first 5 rows only;
+ 10* fetch first 5 rows only;
 
-HIRE_DATE   PREV3_ROWS PREV3_DAYS PREV3_VALUES
------------ ---------- ---------- ------------
-03-MAR-2015          1          1            1
-10-MAR-2015          2          2            3
-10-MAR-2015          3          2            3
-11-MAR-2015          4          3            4
-19-MAR-2015          4          1            5
+HIRE_DATE         PREV3_ROWS    PREV3_DAYS    PREV3_VALUES
+______________ _____________ _____________ _______________
+03-MAR-2015                1             1               1
+10-MAR-2015                2             2               3
+10-MAR-2015                3             2               3
+11-MAR-2015                4             3               4
+19-MAR-2015                4             1               5
+
 ----
 
 == Benefits

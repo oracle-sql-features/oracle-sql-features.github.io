@@ -1,0 +1,70 @@
+= Versioned Rows in Blockchain and Immutable Tables
+:database-version: 23.4
+:database-category: security sql
+
+[[feature_summary]]
+
+Version 2 tables can expose the latest row for a logical key through a generated view. The append-only table retains its prior versions.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE IMMUTABLE TABLE versioned (id NUMBER, state VARCHAR2(20))
+  NO DROP UNTIL 0 DAYS IDLE NO DELETE UNTIL 16 DAYS AFTER INSERT
+  WITH ROW VERSION latest (id) VERSION "v2";
+INSERT INTO versioned VALUES (1, 'old');
+INSERT INTO versioned VALUES (1, 'new');
+SELECT id, state FROM versioned ORDER BY state;
+COMMIT;
+SELECT id, state FROM versioned_last$;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The base table retains both rows, and the generated view returns the latest state for ID 1.
+SQL> CREATE IMMUTABLE TABLE versioned (id NUMBER, state VARCHAR2(20))
+  2        NO DROP UNTIL 0 DAYS IDLE NO DELETE UNTIL 16 DAYS AFTER INSERT
+  3        WITH ROW VERSION latest (id) VERSION "v2";
+
+Immutable TABLE created.
+
+SQL>     INSERT INTO versioned VALUES (1, 'old');
+
+1 row inserted.
+
+SQL>     INSERT INTO versioned VALUES (1, 'new');
+
+1 row inserted.
+
+SQL>     SELECT id, state FROM versioned ORDER BY state;
+
+        ID STATE
+---------- --------------------
+         1 new
+         1 old
+
+2 rows selected.
+
+SQL>     COMMIT;
+
+Commit complete.
+
+SQL>     SELECT id, state FROM versioned_last$;
+
+        ID STATE
+---------- --------------------
+         1 new
+
+1 row selected.
+----
+
+== Benefits
+
+Keep a full history and give consumers a convenient view of the current state.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/CREATE-TABLE.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]

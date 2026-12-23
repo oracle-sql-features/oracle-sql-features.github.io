@@ -1,0 +1,52 @@
+= JSON Metadata with DBMS_DEVELOPER
+:database-version: 23.7
+:database-category: plsql json
+
+[[feature_summary]]
+
+`DBMS_DEVELOPER.GET_METADATA` returns object metadata as JSON, with a choice of detail levels.
+
+[source,sql]
+[subs="verbatim"]
+----
+CREATE TABLE metadata (id NUMBER PRIMARY KEY, created_at DATE);
+WITH m AS (
+  SELECT DBMS_DEVELOPER.GET_METADATA('METADATA', USER, 'TABLE', 'BASIC') AS data
+
+)
+SELECT JSON_VALUE(data, '$.objectType') AS object_type,
+       JSON_VALUE(data, '$.objectInfo.name') AS object_name
+FROM m;
+----
+
+.Result
+[source,sql]
+[subs="verbatim"]
+----
+-- The JSON describes a TABLE named METADATA.
+SQL> CREATE TABLE metadata (id NUMBER PRIMARY KEY, created_at DATE);
+
+Table METADATA created.
+
+SQL>     WITH m AS (
+  2        SELECT DBMS_DEVELOPER.GET_METADATA('METADATA', USER, 'TABLE', 'BASIC') AS data
+  3      )
+  4      SELECT JSON_VALUE(data, '$.objectType') AS object_type,
+  5             JSON_VALUE(data, '$.objectInfo.name') AS object_name
+  6      FROM m;
+
+OBJECT_TYPE  OBJECT_NAME
+------------ --------------------
+TABLE        METADATA
+
+1 row selected.
+----
+
+== Benefits
+
+Inspect or compare table, view, or index metadata without parsing DDL text.
+
+== Further information
+
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/dbms_developer1.html[Oracle documentation]
+* link:https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/[Oracle New Features Guide]
